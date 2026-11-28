@@ -37,19 +37,25 @@ function pdAni(state, backMs){
 
 Battle.start = function(mon, lv, isBoss){
   this.active=true; this.mon=mon; this.monLv=lv; this.isBoss=!!isBoss;
-  var scale = 1 + (lv-1)*0.16;
-  this.monMaxHp = Math.round(mon.base.hp*scale);
+  /* v6.4.9：确保上场存活宠物后再算难度（等级差压制依赖宠物等级） */
+  var ai=E.firstAlive();
+  if (ai>=0) E.S.active=ai;
+  var pet=E.activePet();
+  var sc = E.monScale(lv, pet?pet.lv:1);
+  this.monMaxHp = Math.round(mon.base.hp*sc.hp);
   this.monHp = this.monMaxHp;
+  this.scaleInfo=sc;
   this.turn='player'; this.busy=false; this.logLines=[]; this.usedTexts={};
   this.playerGuard=false; this.enraged=false; this.stunNext=false; this.currentQuiz=null; this.critNext=false;
   /* 清空上一场战斗残留的日志与特效 */
   var box=document.getElementById('bLog'); if(box) box.innerHTML='';
   if (FX) FX.clear();
-  /* 确保上场的是存活宠物 */
-  var ai=E.firstAlive();
-  if (ai>=0) E.S.active=ai;
   var el=D.ELEMENTS[mon.elem];
   log((isBoss?'👹 BOSS 登场':'⚔️ 遭遇野怪')+'：'+mon.name+'（'+el.icon+el.name+' Lv'+lv+'）');
+  /* 越级压制提示：怪物等级明显高于出战宠物时，明确警告难度 */
+  if (sc.gapUp>0 && !isBoss){
+    log('⚠️ 越级压制！怪物 Lv'+lv+' 高出你 '+sc.gap+' 级，攻防大幅增强（×'+(1+sc.gapUp).toFixed(1)+'），建议先练级或换克制属性。');
+  }
 };
 
 /* 玩家选择动作：normal / spell / ult / item / run / switch */
@@ -156,7 +162,7 @@ Battle.playerAttack = function(power, isSkill, kind){
   var subjectCrit = isSkill && this.critNext;   /* 答题暴击：伤害翻倍 */
   if (subjectCrit){
     var cb = (window.RPG_TALENTS && window.RPG_TALENTS.critBonus) ? window.RPG_TALENTS.critBonus() : 0;
-    power = power * (2 + cb);                    /* 暴击 ×2（暗影/烈焰天赋可提升至 ×3+） */
+    power = power * E.critBoost(cb);             /* 暴击 ×2，天赋提升但受软上限(×3.2)约束 */
   }
   /* 特效：技能先魔法阵蓄力，再属性爆发；普攻为属性斩击 */
   if (FX){
@@ -202,13 +208,16 @@ Battle.enemyTurn = function(){
   }
   var pet=E.activePet();
   var r=E.monsterDamage(mon, pet, this.monLv);
-  var dmg = this.playerGuard ? Math.round(r.value*0.4) : r.value;
   /* 🎯 针对性攻击：抓住薄弱点，锁定宠物属性弱点，伤害×1.6 且无视防御减伤 */
   var enrageTxt='';
+  var rawDmg = r.value;
   if (this.enraged){
-    dmg = Math.round(dmg * 1.6);
+    rawDmg = Math.round(rawDmg * 1.6);
     enrageTxt = ' 🎯针对弱点！';
   }
+  if (this.playerGuard) rawDmg = Math.round(rawDmg * 0.4);
+  /* 致命保护：把所有增伤算完后统一封顶，避免越级怪一击秒杀玩家 */
+  var dmg = E.hitCap(pet, rawDmg, this.isBoss);
   pet.hp = Math.max(0, pet.hp - dmg);
   E.save();
   pdAni('failed', 700);   /* Petdex 伙伴受击动作 */

@@ -215,6 +215,47 @@ function gainPet(id){
   return true;
 }
 
+/* ---------- v6.4.9 动态难度 ----------
+ * 问题：玩家伤害是乘性叠加（攻击天赋×暴击×技能×克制 ≈ 十几倍），
+ *       而怪物的血量/伤害只线性增长，导致满天赋后越级也能秒杀，预警形同虚设。
+ * 方案：怪物强度 = 超线性等级成长 × 天赋自适应(部分抵消) × 等级差压制。
+ *   - 天赋自适应：抵消约 45% 天赋增幅，保留「变强爽感」但不碾压；
+ *   - 等级差压制：怪物高于宠物越多，攻防血越强，让「越级预警」名副其实；
+ *   - 宠物高于怪物时怪物略弱，保证低级区练级流畅。
+ * damage / monsterDamage / forecast / Battle.start 共用同一套系数，保证预判准确。 */
+function talentPower(){
+  var t=window.RPG_TALENTS; if(!t||!t.statMult) return 1;
+  var atkM=t.statMult('atk')||1;       // 1.0 ~ 1.5+（火/暗攻击节点 + 精通）
+  var cb=t.critBonus()||0;             // 0 ~ 1.6+（暴击伤害节点 + 精通）
+  return 1 + (atkM-1)*0.9 + cb*0.45;   // 满配≈2.17
+}
+/* 怪物成长系数：hp 用于血量，atk 用于攻击，def 用于防御/护甲。
+ * 血量是主要难度杠杆（打得久），攻击/防御温和成长，避免一击秒杀或伤害打不动。 */
+function monScale(monLv, petLv){
+  var lv=monLv||1, n=Math.max(0,lv-1);
+  var gradeHp=1 + n*0.17 + n*n*0.016;  // 血量超线性（Lv10≈3.83，原线性2.44）
+  var gradeAtk=1 + n*0.09 + n*n*0.005; // 攻击温和成长（Lv10≈2.36）
+  var tp=talentPower();
+  var adapt=1 + (tp-1)*0.45;           // 天赋自适应：抵消 45%
+  var gap=lv-(petLv||1);
+  var gapUp=gap>2 ? Math.min(0.9,(gap-2)*0.11) : 0;   // 越级压制：每高1级+11%，最多+90%
+  var gapDn=gap<-3 ? Math.min(0.4,(-gap-3)*0.07) : 0; // 反压：宠物高很多时怪物变弱，练级友好
+  return {
+    hp:  gradeHp*adapt*(1+gapUp*0.75)*(1-gapDn),
+    atk: gradeAtk*(1+(tp-1)*0.2)*(1+gapUp*0.3)*(1-gapDn*0.7),
+    def: (1 + n*0.05 + n*n*0.003)*(1+gapUp*0.3)*(1-gapDn*0.5),  // 防御不乘天赋，避免伤害被压到个位数
+    gap:gap, gapUp:gapUp, tp:tp, grade:gradeHp
+  };
+}
+/* 暴击倍率软上限：防止精通无限堆叠后倍率爆炸（保留早期成长，后期收敛） */
+function critBoost(cb){ return Math.min(2.8, 2 + (cb||0)); }
+/* 致命保护：单次伤害不超过玩家最大HP的 68%（Boss 85%），
+ * 让越级战斗「很疼但能扛 2 下」，保留答题/换宠/用药的操作空间，杜绝一击秒杀。 */
+function hitCap(pet, raw, isBoss){
+  var maxHp=curMaxHp(pet);
+  return Math.max(1, Math.min(raw, Math.round(maxHp*(isBoss?0.85:0.68))));
+}
+
 /* ---------- 伤害公式 ---------- */
 /* 护甲：怪物等级越高护甲越厚。普攻被护甲大幅削减，答题技能可破防无视护甲。
  * 这样中后期怪物「不答题放技能就几乎打不动」，逼用户持续答题。 */
@@ -225,7 +266,8 @@ function monsterArmor(defMon, monLv){
 }
 function damage(atkPet, atkStat, defMon, power, isSkill, monLv){
   var a = petStat(atkPet,'atk');
-  var d = defMon.base.def;
+  var sc = monScale(monLv, atkPet.lv);
+  var d = defMon.base.def * sc.def;
   var mult = D.elemMult(D.PET_BY_ID[atkPet.id].elem, defMon.elem);
   var armor = isSkill ? 0 : monsterArmor(defMon, monLv);  // 技能破防，无视护甲
   var raw = a*power - d*0.5 - armor;
@@ -236,7 +278,8 @@ function damage(atkPet, atkStat, defMon, power, isSkill, monLv){
 }
 function monsterDamage(mon, targetPet, monLv){
   var lv = monLv || 1;
-  var a = mon.base.atk * (1 + (lv-1)*0.13);   // 怪物伤害随等级成长
+  var sc = monScale(lv, targetPet.lv);
+  var a = mon.base.atk * sc.atk;
   var d = petStat(targetPet,'def');
   var mult = D.elemMult(mon.elem, D.PET_BY_ID[targetPet.id].elem);
   var base = Math.max(1, Math.round((a - d*0.4) * (0.9+Math.random()*0.2)));
@@ -251,7 +294,8 @@ function monsterDamage(mon, targetPet, monLv){
 function forecast(atkPet, defMon, monLv, crit){
   var lv = monLv || 1;
   var a = petStat(atkPet,'atk');
-  var d = defMon.base.def;
+  var sc = monScale(lv, atkPet.lv);
+  var d = defMon.base.def * sc.def;
   var pe = D.PET_BY_ID[atkPet.id] ? D.PET_BY_ID[atkPet.id].elem : 'light';
   var mult = D.elemMult(pe, defMon.elem);       // 属性克制倍率 1.6 / 1 / 0.7
   var armor = monsterArmor(defMon, lv);         // 普攻会被护甲削减，技能破防
@@ -259,18 +303,20 @@ function forecast(atkPet, defMon, monLv, crit){
     var raw = a*power - d*0.5 - (isSkill?0:armor);
     var val = Math.max(isSkill?1:1, Math.round(raw*1.0));   // 中位：随机系数取 1.0
     val = Math.max(1, Math.round(val*mult));
-    /* 天赋暴击加成（与 playerAttack 一致） */
+    /* 天赋暴击加成（与 playerAttack 一致，含软上限） */
     var boost = 1;
     if (crit && isSkill){
       var cb = (window.RPG_TALENTS && window.RPG_TALENTS.critBonus) ? window.RPG_TALENTS.critBonus() : 0;
-      boost = 2 + cb;
+      boost = critBoost(cb);
     }
     return Math.max(1, Math.round(val*boost));
   }
-  var ma = defMon.base.atk * (1 + (lv-1)*0.13);
+  var ma = defMon.base.atk * sc.atk;
   var md = petStat(atkPet,'def');
   var mm = D.elemMult(defMon.elem, pe);
-  var back = Math.max(1, Math.round(Math.max(1, Math.round(ma - md*0.4))*mm));
+  var isBoss = (D.BOSSES||[]).some(function(b){ return b.key===defMon.key; });
+  var backRaw = Math.max(1, Math.round(Math.max(1, Math.round(ma - md*0.4))*mm));
+  var back = hitCap(atkPet, backRaw, isBoss);   // 与实际 enemyTurn 一致
   return {
     normal: hit(1.0, false),
     spell:  hit(D.SKILLS.spell.power, true),
@@ -279,7 +325,7 @@ function forecast(atkPet, defMon, monLv, crit){
     ultCrit:   hit(D.SKILLS.ult.power,  true, true),
     back: back,
     mult: mult, backMult: mm,
-    armor: armor,
+    armor: armor, gap:sc.gap, gapUp:sc.gapUp,
     relation: mult>1?'adv':(mult<1?'dis':'even')   // 克制 / 被克 / 平势
   };
 }
@@ -494,6 +540,7 @@ window.RPG_ENGINE = {
   syncRoster:syncRoster, ownedIds:ownedIds, rosterState:rosterState, setTeam:setTeam, gainPet:gainPet,
   discoverZone:discoverZone, exploreCount:exploreCount,
   damage:damage, monsterDamage:monsterDamage, monsterArmor:monsterArmor, forecast:forecast,
+  monScale:monScale, critBoost:critBoost, talentPower:talentPower, hitCap:hitCap,
   ensureGradeLoaded:ensureGradeLoaded, pickQuestion:pickQuestion, formatBankQ:formatBankQ, judge:judge,
   quest:quest, curQuest:curQuest, bumpQuest:bumpQuest, completeQuest:completeQuest, turnInAvailable:turnInAvailable,
   sideQuest:sideQuest, acceptSide:acceptSide, bumpSide:bumpSide, sideTurnInAvailable:sideTurnInAvailable,

@@ -366,6 +366,11 @@ UI.renderForecast = function(){
 
   /* 怪物反击预估 */
   var backTxt = '怪物反击约 <b>'+f.back+'</b>'+(f.backMult>1?' <span class="fc-danger">（克制我 ×'+f.backMult.toFixed(1)+'）</span>':'');
+  /* v6.4.9：越级压制提示——让「级差过大」的预警有明确的难度说明 */
+  var gapTip='';
+  if (f.gapUp>0){
+    gapTip='<span class="fc-gap">⚠️ 越级 '+f.gap+' 级 · 怪物攻防压制 ×'+(1+f.gapUp).toFixed(1)+' · 血量更厚，建议练级或换克制属性</span>';
+  }
 
   /* 换宠建议：算队伍里每只存活宠物对怪物的技能伤害，挑最高的且能克制的 */
   var best=null, bestDmg=-1, counterTip='';
@@ -400,7 +405,7 @@ UI.renderForecast = function(){
       '<div class="fc-moves">'+moves+armorTip+'</div>'+
       '<div class="fc-back">'+backTxt+'</div>'+
     '</div>'+
-    '<div class="fc-advice">'+counterTip+'</div>'+
+    '<div class="fc-advice">'+gapTip+counterTip+'</div>'+
     '<div class="fc-ring-wrap">'+ring+ringTip+'</div>';
 };
 

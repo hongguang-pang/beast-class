@@ -109,7 +109,42 @@ UI.updateHUD = function(){
   }
 };
 
-/* ---------- 标题/选队 ---------- */
+/* ---------- 标题/随机抽队 ---------- */
+/* v6.5：随机抽取 3 只初始宠物（普通/稀有，尽量覆盖不同属性），SSR 传说靠掉落/召唤获得 */
+UI.randomStarterTeam = function(){
+  function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+  var pool = D.PETS.filter(function(p){ return p.rar==='N'||p.rar==='R'; });
+  var byElem={};
+  pool.forEach(function(p){ (byElem[p.elem]=byElem[p.elem]||[]).push(p); });
+  var elems=shuffle(Object.keys(byElem));
+  var picked=[];
+  /* 优先从不同属性各抽一只，保证属性多样 */
+  elems.slice(0,3).forEach(function(e){
+    var arr=shuffle(byElem[e].slice());
+    if(arr.length) picked.push(arr[0]);
+  });
+  /* 不足 3 只则从全池补齐 */
+  if(picked.length<3){
+    var rest=shuffle(pool.filter(function(p){ return picked.indexOf(p)<0; }));
+    while(picked.length<3 && rest.length) picked.push(rest.shift());
+  }
+  return shuffle(picked).slice(0,3).map(function(p){ return p.id; });
+};
+UI.rollStarters = function(){
+  var grid=$('starterGrid'); if(!grid) return;
+  var ids=UI.randomStarterTeam();
+  window.__selPets=ids;
+  grid.innerHTML=ids.map(function(id,idx){
+    var p=D.PET_BY_ID[id];
+    return '<button class="starter on" data-id="'+id+'" style="--rar:'+D.RAR_COLOR[p.rar]+'">'+
+      '<span class="st-order">'+(idx+1)+'</span>'+
+      petImgTag(p.id,'adult')+
+      '<div class="st-name">'+esc(p.name)+'</div>'+
+      '<div class="st-meta"><span style="color:'+D.ELEMENTS[p.elem].color+'">'+D.ELEMENTS[p.elem].icon+D.ELEMENTS[p.elem].name+'</span> · <span style="color:'+D.RAR_COLOR[p.rar]+'">'+p.rar+'</span></div>'+
+      '</button>';
+  }).join('');
+  var btnStart=$('btnStartAdventure'); if(btnStart) btnStart.disabled=false;
+};
 UI.renderTitle = function(){
   var saved=E.hasSave();
   $('titleContinue').style.display=saved?'':'none';
@@ -117,26 +152,13 @@ UI.renderTitle = function(){
   $('titleNew').style.display=saved?'':'none'; /* 无存档时隐藏，避免与主「开始冒险」按钮文字重复 */
   var grid=$('starterGrid');
   if (grid && !grid.dataset.built){
-    grid.innerHTML=D.PETS.map(function(p){
-      return '<button class="starter" data-id="'+p.id+'" style="--rar:'+D.RAR_COLOR[p.rar]+'">'+
-        petImgTag(p.id,'adult')+
-        '<div class="st-name">'+esc(p.name)+'</div>'+
-        '<div class="st-meta"><span style="color:'+D.ELEMENTS[p.elem].color+'">'+D.ELEMENTS[p.elem].icon+D.ELEMENTS[p.elem].name+'</span> · <span style="color:'+D.RAR_COLOR[p.rar]+'">'+p.rar+'</span></div>'+
-        '</button>';
-    }).join('');
     grid.dataset.built='1';
-    window.__selPets=[];
-    Array.prototype.forEach.call(grid.querySelectorAll('.starter'),function(btn){
-      btn.addEventListener('click',function(){
-        var id=btn.getAttribute('data-id');
-        var arr=window.__selPets;
-        var i=arr.indexOf(id);
-        if(i>=0){arr.splice(i,1);btn.classList.remove('on');}
-        else if(arr.length<3){arr.push(id);btn.classList.add('on');}
-        else {UI.toast('最多选 3 只宠物');return;}
-        var btnStart=$('btnStartAdventure');
-        if(btnStart) btnStart.disabled=arr.length!==3;
-      });
+    UI.rollStarters();
+    var reroll=$('btnReroll');
+    if(reroll) reroll.addEventListener('click',function(){
+      if(window.RPG_AUDIO) window.RPG_AUDIO.sfx('click');
+      UI.rollStarters();
+      UI.toast('🎲 已随机抽取新的 3 只伙伴');
     });
   }
 };
@@ -158,22 +180,55 @@ UI.renderParty = function(){
       '<div class="pc-bar"><span>MP</span><i><b style="width:'+mp+'%;background:#6ab8ff"></b></i><em>'+p.mp+'/'+E.curMaxMp(p)+'</em></div>'+
       '<div class="pc-bar"><span>EXP</span><i><b style="width:'+Math.min(100,Math.round(p.exp/nextExp*100))+'%;background:#ffd35c"></b></i><em>'+p.exp+'/'+nextExp+'</em></div>'+
       '</div>'+
-      '<div class="pc-stats">攻 '+E.petStat(p,'atk')+' · 防 '+E.petStat(p,'def')+' · 速 '+E.petStat(p,'spd')+'</div>'+
+      '<div class="pc-stats">攻 '+E.petStat(p,'atk')+' · 防 '+E.petStat(p,'def')+' · 速 '+E.petStat(p,'spd')+' · 形态 '+D.stageForEvo(p.evo).name+'</div>'+
       '<div class="pc-actions">'+
       (i===S.active?'<span class="pc-active">出战中</span>':'<button data-act="lead" data-i="'+i+'">设为首发</button>')+
+      '<button class="pc-evo" data-act="evo" data-i="'+i+'">⬆ 进化</button>'+
       '</div></div>';
   }).join('');
   Array.prototype.forEach.call(grid.querySelectorAll('[data-act="lead"]'),function(b){
     b.addEventListener('click',function(){S.active=+b.getAttribute('data-i');E.save();UI.renderParty();UI.toast('已更换首发');});
   });
+  Array.prototype.forEach.call(grid.querySelectorAll('[data-act="evo"]'),function(b){
+    b.addEventListener('click',function(){
+      var idx=+b.getAttribute('data-i');
+      var pet=S.team[idx], info=E.evoInfo(pet);
+      var p=D.PET_BY_ID[pet.id];
+      var matName=D.EVOMATS[info.matKey]?D.EVOMATS[info.matKey].name:'素材';
+      var body='<b>'+esc(p.name)+'</b> 当前为「'+D.stageForEvo(pet.evo||0).name+'」形态。<br><br>'+
+        (info.can
+          ? '✅ 可以进化！进化后全属性 <b>+12%</b>，并变化形态。'
+          : '进化条件（'+info.reason+'）：')+
+        '<br>等级：Lv'+pet.lv+' / 需要 Lv'+info.cost.lv+
+        '<br>'+matName+'：'+(info.have?info.have.mat:0)+' / '+info.cost.mat+
+        '<br>💠 进化核心：'+(info.have?info.have.core:0)+' / '+info.cost.core+
+        '<br><br><small>进化素材由精英怪/Boss 掉落，支线任务也奖励专属素材。</small>';
+      var actions = info.can ? [{ label:'⬆ 确认进化', alt:true, fn:function(){
+        var ov=document.getElementById('dlgOverlay'); if(ov) ov.classList.add('hidden');
+        var r=E.evolvePet(idx);
+        UI.toast(r.msg);
+        UI.renderParty(); UI.updateHUD();
+      }}] : null;
+      UI.dialog('⬆ 宠物进化 · '+esc(p.name), body, function(){}, actions, '关闭');
+    });
+  });
   /* 背包 */
   var bag=$('bagGrid');
   if(bag){
-    bag.innerHTML=Object.keys(D.ITEMS).map(function(k){
+    var bagHtml=Object.keys(D.ITEMS).map(function(k){
       var it=D.ITEMS[k];
       return '<div class="bag-item"><span class="bi-icon">'+it.emoji+'</span><div><b>'+it.name+'</b><small>'+it.desc+'</small></div><span class="bi-num">×'+(S.bag[k]||0)+'</span></div>';
     }).join('');
+    /* v6.5 进化素材 */
+    var matKeys=Object.keys(D.EVOMATS);
+    bagHtml+=matKeys.map(function(k){
+      var m=D.EVOMATS[k];
+      return '<div class="bag-item mat"><span class="bi-icon">'+m.emoji+'</span><div><b>'+m.name+'</b><small>'+m.desc+'</small></div><span class="bi-num">×'+((S.evoMats&&S.evoMats[k])||0)+'</span></div>';
+    }).join('');
+    bag.innerHTML=bagHtml;
   }
+  /* v6.5 宠物碎片（集齐可召唤） */
+  UI.renderShards($('shardBox'));
   /* 任务 */
   var questBox=$('questBox');
   if(questBox){
@@ -235,6 +290,33 @@ UI.renderParty = function(){
   }
 };
 
+/* v6.5 宠物碎片：集齐按稀有度所需数量即可召唤 */
+UI.renderShards = function(box){
+  if(!box || !E.S) return;
+  var shards=E.S.shards||{};
+  var ids=Object.keys(shards).filter(function(id){ return shards[id]>0 && D.PET_BY_ID[id] && !E.isOwned(id); });
+  if(!ids.length){
+    box.innerHTML='<div class="shard-empty">还没有宠物碎片 · 击败精英怪与 Boss 有机会掉落 🧩</div>';
+    return;
+  }
+  box.innerHTML=ids.map(function(id){
+    var p=D.PET_BY_ID[id], need=D.SHARD_NEED[p.rar]||12, have=shards[id];
+    var ready=have>=need;
+    return '<div class="shard-item'+(ready?' ready':'')+'">'+
+      '<span class="shard-name">'+(D.ELEMENTS[p.elem]?D.ELEMENTS[p.elem].icon:'')+' '+esc(p.name)+' <small style="color:'+D.RAR_COLOR[p.rar]+'">'+p.rar+'</small></span>'+
+      '<span class="shard-num">'+have+' / '+need+'</span>'+
+      (ready?'<button class="shard-summon" data-id="'+id+'">召唤</button>':'')+
+      '</div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.shard-summon'),function(b){
+    b.addEventListener('click',function(){
+      var r=E.summonFromShards(b.getAttribute('data-id'));
+      UI.toast(r.msg);
+      UI.renderShards(box); UI.renderParty(); UI.updateHUD();
+    });
+  });
+};
+
 /* 支线委托渲染（队伍面板 / 任务中心共用） */
 UI.renderSideBox = function(sideBox){
   if (!sideBox) return;
@@ -246,8 +328,15 @@ UI.renderSideBox = function(sideBox){
     var stat = done?'<span class="side-tag done">✓ 完成</span>'
       : accepted?('<span class="side-tag doing">'+(prog>=s.need?'可交付':Math.min(prog,s.need)+'/'+s.need)+'</span>')
       : '<span class="side-tag open">未接取</span>';
+    var matTxt='';
+    if(s.reward && s.reward.mats){
+      matTxt=Object.keys(s.reward.mats).map(function(mk){
+        var m=D.EVOMATS[mk]; return (m?m.emoji:'💠')+(m?m.name:mk)+'×'+s.reward.mats[mk];
+      }).join(' ');
+    }
     html+='<div class="side-item'+(done?' dim':'')+'"><div class="side-row"><b>'+esc(s.title)+'</b>'+stat+'</div>'+
-      '<div class="side-desc">'+esc(s.desc)+' <small>· '+esc(s.npc)+'</small></div></div>';
+      '<div class="side-desc">'+esc(s.desc)+' <small>· '+esc(s.npc)+'</small></div>'+
+      (matTxt?'<div class="side-reward">🎁 '+s.reward.gold+'💰 · '+s.reward.exp+'EXP · '+matTxt+'</div>':'')+'</div>';
   });
   sideBox.innerHTML=html;
 };
@@ -909,7 +998,7 @@ UI.battleEnd = function(r){
       (r.revived && r.revived.length ? '<br><span style="color:#ffb3d1">🌸 '+r.revived.join('、')+' 已苏醒</span>' : '');
     if (r.drops && r.drops.length){
       msg+='<br><span style="color:#8fe3a8">🎁 掉落：'+r.drops.map(function(d){
-        var it=D.ITEMS[d.item]; return (it?it.emoji:'🎁')+(it?it.name:d.item)+'×'+d.n;
+        return (d.emoji||'🎁')+d.name+'×'+d.n;
       }).join('、')+'</span>';
     }
     if (r.ups && r.ups.length) msg+='<br><b style="color:#ffd35c">'+r.ups.join('<br>')+'</b>';

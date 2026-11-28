@@ -55,6 +55,55 @@ function isWeakSubject(petElem, subj){
 var RAR = { N:0, R:2, SR:4, SSR:6 };
 var RAR_COLOR = { N:'#9aa3b2', R:'#3b82f6', SR:'#a855f7', SSR:'#f5b301' };
 
+/* ---------- v6.5：成长曲线 ----------
+ * 不同「类型」的宠物随等级成长斜率不同，让稀有度更有辨识度：
+ *   early  早熟型：低级成长快、高级趋缓（N / R 常见）
+ *   balanced 均衡型：近似线性（SR）
+ *   late   晚熟型：低级慢、后期大幅加速（SSR）
+ * 传入 curve 可覆盖稀有度默认；数值为「相对 1 级的属性倍率」。 */
+var CURVE_DEFAULT = { N:'early', R:'early', SR:'balanced', SSR:'late' };
+function curveOf(pet){
+  if (!pet) return 'balanced';
+  if (pet.curve) return pet.curve;
+  return CURVE_DEFAULT[pet.rar] || 'balanced';
+}
+function growthAt(curve, lv){
+  var n = Math.max(0, (lv||1)-1);
+  if (curve==='early')     return 1 + n*0.125 - n*n*0.0012;   // 早熟：前期猛、后期缓
+  if (curve==='late')      return 1 + n*0.042 + n*n*0.0017;   // 晚熟：前期慢、后期强
+  return 1 + n*0.088 + n*n*0.00035;                            // 均衡：线性偏超线性
+}
+/* 进化加成：每阶 +12% 全属性（evo 0~3） */
+function evoMult(evo){ return 1 + Math.max(0, Math.min(3, evo||0))*0.12; }
+/* 形态：由进化阶数决定（v6.5 起形态靠素材进化，不再只靠等级） */
+function stageForEvo(evo){ return STAGES[Math.max(0, Math.min(STAGES.length-1, evo||0))]; }
+
+/* ---------- 怪物分级：普通 / 精英 / Boss ----------
+ * tier: normal(普通) / elite(精英) / boss。精英怪血攻更高、掉落更好、地图有特殊标记。 */
+var TIER = {
+  normal:{ name:'普通', color:'#cfd6e4', hp:1,    atk:1,    exp:1,   gold:1 },
+  elite: { name:'精英', color:'#ff7a5c', hp:1.75, atk:1.32, exp:2.2, gold:2.0 },
+  boss:  { name:'BOSS', color:'#f5b301', hp:1,    atk:1,    exp:1,   gold:1 }
+};
+
+/* ---------- 进化素材（怪物掉落 / 支线奖励） ---------- */
+var EVOMATS = {
+  mat_fire:  { name:'烈焰精华', emoji:'🔥', elem:'fire',  desc:'火属性宠物进化材料，由火系精英怪掉落。' },
+  mat_water: { name:'潮汐精华', emoji:'💧', elem:'water', desc:'水属性宠物进化材料，由水系精英怪掉落。' },
+  mat_wood:  { name:'森罗精华', emoji:'🌿', elem:'wood',  desc:'木属性宠物进化材料，由木系精英怪掉落。' },
+  mat_light: { name:'圣光精华', emoji:'✨', elem:'light', desc:'光属性宠物进化材料，由光系精英怪掉落。' },
+  mat_dark:  { name:'暗影精华', emoji:'🌙', elem:'dark',  desc:'暗属性宠物进化材料，由暗系精英怪掉落。' },
+  mat_core:  { name:'进化核心', emoji:'💠', elem:null,    desc:'万能进化材料，Boss 必掉、支线任务奖励，任何宠物进化都需要。' }
+};
+/* 进化消耗：等级门槛 + 对应属性精华 + 通用核心 */
+var EVO_COST = [
+  { lv:10, mat:2, core:1, to:'成长' },
+  { lv:22, mat:4, core:2, to:'成熟' },
+  { lv:36, mat:6, core:4, to:'终极' }
+];
+/* 集齐碎片可召唤的宠物数量（按稀有度） */
+var SHARD_NEED = { N:8, R:12, SR:20, SSR:30 };
+
 /* ---------- 可选宠物（初始队伍从中选 3 只） ----------
  * moves: {normal:普攻, spell:知识技(答题), ult:必杀技(答题)} 个性化炫酷招式名
  */
@@ -90,6 +139,25 @@ if (window.RPG_PETDEX){
     });
   });
 }
+/* v6.5 新增 10 只「传说宠物」：每属性 1 只 SSR + 1 只 SR，保证五属性 SSR 齐全、分布均匀。
+ * 图片复用 P/D 系列静态四阶段图（imgId 指向图源宠物），无需新增素材即可获得新形象。 */
+var LEGENDS = [
+  { id:'L101', name:'赤焰·炎帝',   imgId:'D203', elem:'fire',  rar:'SSR', skill:'焚天炎帝印', base:{hp:150,atk:40,def:24,spd:24}, moves:{normal:'帝焰爪',spell:'炎帝·焚天契约',ult:'终焰·曜日焚世'}, curve:'late' },
+  { id:'L102', name:'烈焰灵狐',   imgId:'P001', elem:'fire',  rar:'SR',  skill:'赤焰灵焰',   base:{hp:126,atk:33,def:18,spd:22}, moves:{normal:'灵焰扑',spell:'烈焰·九尾舞',ult:'狐火·燎原阵'}, curve:'balanced' },
+  { id:'L103', name:'沧海·潮汐女神',imgId:'P042', elem:'water', rar:'SSR', skill:'万潮归墟',   base:{hp:148,atk:37,def:24,spd:26}, moves:{normal:'潮刃',spell:'沧海·潮女神谕',ult:'终潮·深海葬歌'}, curve:'late' },
+  { id:'L104', name:'潮汐灵猫',   imgId:'P011', elem:'water', rar:'SR',  skill:'涌潮灵波',   base:{hp:132,atk:31,def:21,spd:20}, moves:{normal:'浪拍',spell:'潮汐·回旋浪',ult:'灵潮·万流归宗'}, curve:'balanced' },
+  { id:'L105', name:'世界树·森罗神',imgId:'P027', elem:'wood', rar:'SSR', skill:'森罗万象',   base:{hp:156,atk:36,def:28,spd:20}, moves:{normal:'森棘',spell:'森罗·世界树之怒',ult:'终木·万叶归一'}, curve:'late' },
+  { id:'L106', name:'岩甲巨灵',   imgId:'P035', elem:'wood', rar:'SR',  skill:'崩山巨岩',   base:{hp:146,atk:30,def:30,spd:11}, moves:{normal:'岩撞',spell:'磐岩·崩山裂',ult:'地脉·不动如山'}, curve:'balanced' },
+  { id:'L107', name:'圣辉·光明天使',imgId:'D201', elem:'light', rar:'SSR', skill:'圣辉天罚',   base:{hp:142,atk:39,def:23,spd:28}, moves:{normal:'圣羽',spell:'圣辉·天羽降临',ult:'终光·裁决之日'}, curve:'late' },
+  { id:'L108', name:'云端翼兽',   imgId:'P051', elem:'light', rar:'SR',  skill:'云翼疾风',   base:{hp:124,atk:32,def:19,spd:24}, moves:{normal:'羽斩',spell:'云翼·疾风阵',ult:'曜日·天羽风暴'}, curve:'balanced' },
+  { id:'L109', name:'永夜·暗影君王',imgId:'D207', elem:'dark', rar:'SSR', skill:'永夜君临',   base:{hp:140,atk:41,def:22,spd:28}, moves:{normal:'暗月刃',spell:'永夜·月影终结',ult:'终夜·暗影君临'}, curve:'late' },
+  { id:'L110', name:'暗夜影狼',   imgId:'D209', elem:'dark', rar:'SR',  skill:'暮影噬魂',   base:{hp:122,atk:34,def:18,spd:26}, moves:{normal:'影扑',spell:'暮色·狂影袭',ult:'深渊·影狼噬魂'}, curve:'balanced' }
+];
+LEGENDS.forEach(function(p){
+  p.emoji = ELEMENTS[p.elem] ? ELEMENTS[p.elem].icon : '✨';
+  p._legend = true;
+  PETS.push(p);
+});
 var PET_BY_ID = {}; PETS.forEach(function(p){ PET_BY_ID[p.id] = p; });
 /* 取某宠物某类招式的炫酷名称（normal/spell/ult），无则回退通用名 */
 function moveName(petId, kind){
@@ -110,10 +178,13 @@ function petImg(id, stageKey){
   /* Petdex 动画伙伴：返回精灵图路径，由 UI 走 CSS steps 动画分支 */
   var pd = window.RPG_PETDEX && window.RPG_PETDEX.byId(id);
   if (pd) return window.RPG_PETDEX.BASE + pd.file;
+  /* v6.5 传说宠物：imgId 指向图源宠物，复用其静态四阶段图 */
+  var pet = PET_BY_ID[id];
+  var imgId = (pet && pet.imgId) ? pet.imgId : id;
   /* 统一使用 RPG 独立目录的轻量静态 PNG（128x128），加载快、尺寸一致 */
   var sc='';
   try{ var m=location.search.match(/[?&]sharecode=([^&]+)/); if(m) sc='?sharecode='+encodeURIComponent(m[1]); }catch(e){}
-  return 'images/pets/' + id + '-' + stageKey + '.png' + sc;
+  return 'images/pets/' + imgId + '-' + stageKey + '.png' + sc;
 }
 function stageForLv(lv){
   var s = STAGES[0];
@@ -210,30 +281,45 @@ var ITEMS = {
 };
 
 /* ---------- 战斗掉落表 ---------- */
-/* 普通怪：按概率掉补给；Boss：必掉经验糖果+额外金币。rate 为概率(0~1) */
+/* v6.5：普通/精英/Boss 三档掉落。核心逻辑在 engine.rollDrops(mon)：
+ *  - 补给道具（药水/水晶/糖果）
+ *  - 进化素材（按怪物属性掉对应精华 + 通用核心）
+ *  - 宠物碎片 / 完整宠物（精英与 Boss 概率更高）
+ * rate 为概率(0~1) */
 var DROPS = {
-  common: [
-    { item:'potion',   rate:0.30, min:1, max:1 },
+  common: [   /* 普通怪 */
+    { item:'potion',   rate:0.28, min:1, max:1 },
     { item:'ether',    rate:0.12, min:1, max:1 },
     { item:'antidote', rate:0.10, min:1, max:1 },
     { item:'candy',    rate:0.08, min:1, max:1 }
   ],
-  boss: [
+  elite: [    /* 精英怪：补给更慷慨 */
+    { item:'potion',   rate:0.55, min:1, max:2 },
+    { item:'ether',    rate:0.35, min:1, max:1 },
+    { item:'candy',    rate:0.30, min:1, max:1 }
+  ],
+  boss: [     /* Boss：必掉糖果+核心，高概率素材 */
     { item:'candy',    rate:1,    min:2, max:3 },
     { item:'potion',   rate:1,    min:1, max:2 },
     { item:'ether',    rate:0.8,  min:1, max:1 }
   ]
 };
+/* 掉落概率参数（按 tier） */
+var DROP_RATE = {
+  normal: { mat:0.16, core:0.03, shard:0.10, wholePet:0.005 },
+  elite:  { mat:0.85, core:0.35, shard:0.42, wholePet:0.045 },
+  boss:   { mat:1,    core:1,    shard:1,    wholePet:0.22 }
+};
 
 /* ---------- 支线任务（独立于主线，可同时挂多条） ---------- */
 /* 结构同主线；多了 id 前缀 s_ 与 side:true；NPC 对话中接取/交付 */
 var SIDE_QUESTS = [
-  { id:'s1', title:'支线·贪吃的学者', desc:'累计答对 10 道题，帮学者整理知识笔记', type:'quiz', need:10, reward:{gold:120, exp:80}, npc:'学者' },
-  { id:'s2', title:'支线·森林清道夫', desc:'再击败 8 只野外魔物，帮探险家清理道路', type:'kill', need:8, reward:{gold:150, exp:90}, npc:'探险家' },
-  { id:'s3', title:'支线·训练师的考验', desc:'让任意宠物达到 15 级', type:'level', need:15, reward:{gold:200, exp:140}, npc:'训练师' },
-  { id:'s4', title:'支线·宝箱猎人', desc:'累计开启 5 个宝箱', type:'chest', need:5, reward:{gold:180, exp:110}, npc:'探险家' },
-  { id:'s5', title:'支线·蘑菇再临', desc:'再次击败蘑菇王，收集蘑菇王孢子', type:'boss', boss:'b01', need:1, reward:{gold:260, exp:180}, npc:'村长' },
-  { id:'s6', title:'支线·百题达人', desc:'累计答对 100 道题，成为知识大陆的答题王者', type:'quiz', need:100, reward:{gold:600, exp:500}, npc:'学者' }
+  { id:'s1', title:'支线·贪吃的学者', desc:'累计答对 10 道题，帮学者整理知识笔记', type:'quiz', need:10, reward:{gold:120, exp:80, mats:{mat_core:1}}, npc:'学者' },
+  { id:'s2', title:'支线·森林清道夫', desc:'再击败 8 只野外魔物，帮探险家清理道路', type:'kill', need:8, reward:{gold:150, exp:90, mats:{mat_wood:3}}, npc:'探险家' },
+  { id:'s3', title:'支线·训练师的考验', desc:'让任意宠物达到 15 级', type:'level', need:15, reward:{gold:200, exp:140, mats:{mat_core:2}}, npc:'训练师' },
+  { id:'s4', title:'支线·宝箱猎人', desc:'累计开启 5 个宝箱', type:'chest', need:5, reward:{gold:180, exp:110, mats:{mat_light:3}}, npc:'探险家' },
+  { id:'s5', title:'支线·蘑菇再临', desc:'再次击败蘑菇王，收集蘑菇王孢子', type:'boss', boss:'b01', need:1, reward:{gold:260, exp:180, mats:{mat_wood:4, mat_core:1}}, npc:'村长' },
+  { id:'s6', title:'支线·百题达人', desc:'累计答对 100 道题，成为知识大陆的答题王者', type:'quiz', need:100, reward:{gold:600, exp:500, mats:{mat_core:5, mat_dark:4}}, npc:'学者' }
 ];
 
 /* ---------- 技能（答题成功释放） ---------- */
@@ -292,6 +378,14 @@ var MAP_CFG = {
   spawn:{ x:20, y:43 }
 };
 
+/* v6.5 怪物分级：普通(normal) / 精英(elite) / Boss(boss)。
+ * 精英怪：更强的血攻成长、更高经验金币、掉落进化精华与宠物碎片、地图上有 🔶 标记。
+ * 挑选各区域中后段的怪作为精英，保证每个区域都有精英怪。 */
+var ELITE_KEYS = { e04:1,e07:1,e10:1,e12:1,e16:1,e21:1,e24:1,e27:1,e30:1,e33:1,e36:1,e39:1 };
+MONSTERS.forEach(function(m){ m.tier = ELITE_KEYS[m.key] ? 'elite' : 'normal'; });
+BOSSES.forEach(function(b){ b.tier = 'boss'; });
+function monsterTier(m){ return (m && m.tier) || 'normal'; }
+function isElite(m){ return monsterTier(m)==='elite'; }
 /* 怪物按 key 索引 */
 var MON_BY_KEY = {}; MONSTERS.concat(BOSSES).forEach(function(m){ MON_BY_KEY[m.key] = m; });
 
@@ -299,9 +393,10 @@ var MON_BY_KEY = {}; MONSTERS.concat(BOSSES).forEach(function(m){ MON_BY_KEY[m.k
 window.RPG_DATA = {
   ELEMENTS:ELEMENTS, ELEM_ADV:ELEM_ADV, elemMult:elemMult, SUBJ_ELEM:SUBJ_ELEM, subjectElement:subjectElement,
   elemSubjects:elemSubjects, isCritSubject:isCritSubject, isWeakSubject:isWeakSubject,
-  RAR:RAR, RAR_COLOR:RAR_COLOR,
+  RAR:RAR, RAR_COLOR:RAR_COLOR, CURVE_DEFAULT:CURVE_DEFAULT, curveOf:curveOf, growthAt:growthAt, evoMult:evoMult, stageForEvo:stageForEvo,
   PETS:PETS, PET_BY_ID:PET_BY_ID, STAGES:STAGES, petImg:petImg, stageForLv:stageForLv, moveName:moveName,
   MONSTERS:MONSTERS, BOSSES:BOSSES, MON_BY_KEY:MON_BY_KEY, monsterImg:monsterImg, npcImg:npcImg,
-  monsterImgFull:monsterImgFull, npcImgFull:npcImgFull,
-  ITEMS:ITEMS, SKILLS:SKILLS, QUESTS:QUESTS, SIDE_QUESTS:SIDE_QUESTS, DROPS:DROPS, MAP_CFG:MAP_CFG
+  monsterImgFull:monsterImgFull, npcImgFull:npcImgFull, TIER:TIER, monsterTier:monsterTier, isElite:isElite,
+  ITEMS:ITEMS, SKILLS:SKILLS, QUESTS:QUESTS, SIDE_QUESTS:SIDE_QUESTS, DROPS:DROPS, DROP_RATE:DROP_RATE,
+  EVOMATS:EVOMATS, EVO_COST:EVO_COST, SHARD_NEED:SHARD_NEED, MAP_CFG:MAP_CFG
 };

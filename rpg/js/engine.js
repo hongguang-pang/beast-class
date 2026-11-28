@@ -16,15 +16,17 @@ function newSave(teamIds, grade){
   var team = teamIds.map(function(id){
     var p = D.PET_BY_ID[id];
     return {
-      id:id, lv:1, exp:0,
+      id:id, lv:1, exp:0, evo:0,
       hp:maxHp(p), mp:maxMp(p)
     };
   });
   return {
     v:1, grade:grade||'g3',
     team:team, active:0,
-    roster:{},   /* 已拥有但未上阵的宠物状态：id -> {id,lv,exp,hp,mp} */
+    roster:{},   /* 已拥有但未上阵的宠物状态：id -> {id,lv,exp,hp,mp,evo} */
     bag:{ potion:3, ether:1, antidote:1, candy:0 },
+    evoMats:{},  /* 进化素材：mat_fire/mat_water/.../mat_core -> 数量 */
+    shards:{},   /* 宠物碎片：petId -> 数量（集齐可召唤） */
     gold:120,
     player:{ x:D.MAP_CFG.spawn.x, y:D.MAP_CFG.spawn.y },
     quests:{ active:'q1', done:{}, prog:{} },
@@ -43,8 +45,11 @@ function maxHp(p){ return p.base.hp + D.RAR[p.rar]*4; }
 function maxMp(p){ return 30 + D.RAR[p.rar]*2; }
 function petStat(pet, key){
   var base = D.PET_BY_ID[pet.id];
-  var growth = 1 + (pet.lv-1)*0.09;
-  var val = base.base[key] * growth;
+  /* v6.5：按宠物类型的成长曲线（早熟/均衡/晚熟），不再一刀切线性 */
+  var growth = D.growthAt(D.curveOf(base), pet.lv);
+  /* 进化加成：每阶 +12% 全属性 */
+  var evoM = D.evoMult(pet.evo);
+  var val = base.base[key] * growth * evoM;
   /* 天赋加成：atk/def/hp/spd 对应分支倍率 */
   if (window.RPG_TALENTS && window.RPG_TALENTS.statMult) val *= window.RPG_TALENTS.statMult(key);
   return Math.round(val) + (key==='hp' ? D.RAR[base.rar]*4 : 0);
@@ -95,6 +100,12 @@ function migrate(s){
     if (_z) s.explored[_z.id]=1;
   }
   if (!s.roster) s.roster = {};
+  /* v6.5 新增字段迁移 */
+  if (!s.evoMats) s.evoMats = {};
+  if (!s.shards) s.shards = {};
+  [].concat(s.team||[], Object.keys(s.roster).map(function(k){return s.roster[k];})).forEach(function(p){
+    if (p && typeof p.evo!=='number') p.evo = 0;
+  });
   if (!s.codex) s.codex = { pets:{}, mons:{}, ach:{} };
   if (!s.codex.pets) s.codex.pets = {};
   if (!s.codex.mons) s.codex.mons = {};
@@ -157,7 +168,7 @@ function exploreCount(){
  * 换宠只改 team 组成，宠物等级/经验/HP 都留在 roster，切换不丢进度。 */
 function makePetState(id){
   var p = D.PET_BY_ID[id];
-  return { id:id, lv:1, exp:0, hp:maxHp(p), mp:maxMp(p) };
+  return { id:id, lv:1, exp:0, evo:0, hp:maxHp(p), mp:maxMp(p) };
 }
 /* 把当前 team 的状态同步回 roster（换宠前调用，保证不丢状态） */
 function syncRoster(){
@@ -231,7 +242,7 @@ function talentPower(){
 }
 /* 怪物成长系数：hp 用于血量，atk 用于攻击，def 用于防御/护甲。
  * 血量是主要难度杠杆（打得久），攻击/防御温和成长，避免一击秒杀或伤害打不动。 */
-function monScale(monLv, petLv){
+function monScale(monLv, petLv, mon){
   var lv=monLv||1, n=Math.max(0,lv-1);
   var gradeHp=1 + n*0.17 + n*n*0.016;  // 血量超线性（Lv10≈3.83，原线性2.44）
   var gradeAtk=1 + n*0.09 + n*n*0.005; // 攻击温和成长（Lv10≈2.36）
@@ -240,11 +251,16 @@ function monScale(monLv, petLv){
   var gap=lv-(petLv||1);
   var gapUp=gap>2 ? Math.min(0.9,(gap-2)*0.11) : 0;   // 越级压制：每高1级+11%，最多+90%
   var gapDn=gap<-3 ? Math.min(0.4,(-gap-3)*0.07) : 0; // 反压：宠物高很多时怪物变弱，练级友好
+  /* v6.5 精英怪强度加成：血 ×1.75、攻 ×1.32（Boss 自身 base 已很高，不再叠加） */
+  var tier = (mon && D.monsterTier(mon)) || 'normal';
+  var tHp = tier==='elite' ? D.TIER.elite.hp : 1;
+  var tAtk = tier==='elite' ? D.TIER.elite.atk : 1;
+  var tDef = tier==='elite' ? 1.25 : 1;
   return {
-    hp:  gradeHp*adapt*(1+gapUp*0.75)*(1-gapDn),
-    atk: gradeAtk*(1+(tp-1)*0.2)*(1+gapUp*0.3)*(1-gapDn*0.7),
-    def: (1 + n*0.05 + n*n*0.003)*(1+gapUp*0.3)*(1-gapDn*0.5),  // 防御不乘天赋，避免伤害被压到个位数
-    gap:gap, gapUp:gapUp, tp:tp, grade:gradeHp
+    hp:  gradeHp*adapt*(1+gapUp*0.75)*(1-gapDn)*tHp,
+    atk: gradeAtk*(1+(tp-1)*0.2)*(1+gapUp*0.3)*(1-gapDn*0.7)*tAtk,
+    def: (1 + n*0.05 + n*n*0.003)*(1+gapUp*0.3)*(1-gapDn*0.5)*tDef,
+    gap:gap, gapUp:gapUp, tp:tp, grade:gradeHp, tier:tier
   };
 }
 /* 暴击倍率软上限：防止精通无限堆叠后倍率爆炸（保留早期成长，后期收敛） */
@@ -266,7 +282,7 @@ function monsterArmor(defMon, monLv){
 }
 function damage(atkPet, atkStat, defMon, power, isSkill, monLv){
   var a = petStat(atkPet,'atk');
-  var sc = monScale(monLv, atkPet.lv);
+  var sc = monScale(monLv, atkPet.lv, defMon);
   var d = defMon.base.def * sc.def;
   var mult = D.elemMult(D.PET_BY_ID[atkPet.id].elem, defMon.elem);
   var armor = isSkill ? 0 : monsterArmor(defMon, monLv);  // 技能破防，无视护甲
@@ -278,7 +294,7 @@ function damage(atkPet, atkStat, defMon, power, isSkill, monLv){
 }
 function monsterDamage(mon, targetPet, monLv){
   var lv = monLv || 1;
-  var sc = monScale(lv, targetPet.lv);
+  var sc = monScale(lv, targetPet.lv, mon);
   var a = mon.base.atk * sc.atk;
   var d = petStat(targetPet,'def');
   var mult = D.elemMult(mon.elem, D.PET_BY_ID[targetPet.id].elem);
@@ -294,7 +310,7 @@ function monsterDamage(mon, targetPet, monLv){
 function forecast(atkPet, defMon, monLv, crit){
   var lv = monLv || 1;
   var a = petStat(atkPet,'atk');
-  var sc = monScale(lv, atkPet.lv);
+  var sc = monScale(lv, atkPet.lv, defMon);
   var d = defMon.base.def * sc.def;
   var pe = D.PET_BY_ID[atkPet.id] ? D.PET_BY_ID[atkPet.id].elem : 'light';
   var mult = D.elemMult(pe, defMon.elem);       // 属性克制倍率 1.6 / 1 / 0.7
@@ -501,9 +517,17 @@ function completeSide(id){
   var q=sideQuest(id); if(!q||!sideTurnInAvailable(id)) return null;
   S.side.done[id]=1;
   S.gold+=q.reward.gold;
+  /* v6.5：发放专属进化素材奖励 */
+  var gainedMats={};
+  if (q.reward.mats){
+    if (!S.evoMats) S.evoMats={};
+    Object.keys(q.reward.mats).forEach(function(mk){
+      var n=q.reward.mats[mk]; S.evoMats[mk]=(S.evoMats[mk]||0)+n; gainedMats[mk]=n;
+    });
+  }
   var ups=[]; addExp(S.team[0], q.reward.exp, ups);
   save();
-  return { q:q, ups:ups };
+  return { q:q, ups:ups, mats:gainedMats };
 }
 /* 某 NPC 可交付的支线（已接且完成） */
 function readySideForNPC(name){
@@ -516,18 +540,112 @@ function openSideForNPC(name){
   return D.SIDE_QUESTS.filter(function(q){ return q.npc===name && !S.side.accepted[q.id] && !S.side.done[q.id]; });
 }
 
-/* ---------- 战斗掉落 ---------- */
-function rollDrops(isBoss){
-  var table=isBoss ? D.DROPS.boss : D.DROPS.common;
+/* ---------- v6.5 战斗掉落：补给 + 进化素材 + 宠物碎片/整宠 ---------- */
+/* 返回条目结构：{kind:'item'|'mat'|'shard'|'pet', key, n, name, emoji} */
+function rollDrops(mon, isBoss){
+  if (!S) return [];
+  var tier = isBoss ? 'boss' : D.monsterTier(mon);
+  var table = D.DROPS[tier] || D.DROPS.common;
+  var rate = D.DROP_RATE[tier] || D.DROP_RATE.normal;
   var got=[];
+  /* 1) 补给道具 */
   table.forEach(function(d){
     if (Math.random() < d.rate){
       var n = d.min + Math.floor(Math.random()*(d.max-d.min+1));
-      if (n>0){ S.bag[d.item]=(S.bag[d.item]||0)+n; got.push({ item:d.item, n:n }); }
+      if (n>0){ S.bag[d.item]=(S.bag[d.item]||0)+n; got.push({ kind:'item', key:d.item, n:n, name:D.ITEMS[d.item]?D.ITEMS[d.item].name:d.item, emoji:D.ITEMS[d.item]?D.ITEMS[d.item].emoji:'🎁' }); }
     }
   });
+  /* 2) 进化素材：按怪物属性掉对应精华；通用核心按概率掉 */
+  if (mon && mon.elem && D.EVOMATS['mat_'+mon.elem] && Math.random() < rate.mat){
+    var mk='mat_'+mon.elem, mn = tier==='boss'?3:(tier==='elite'?2:1);
+    S.evoMats[mk]=(S.evoMats[mk]||0)+mn;
+    got.push({ kind:'mat', key:mk, n:mn, name:D.EVOMATS[mk].name, emoji:D.EVOMATS[mk].emoji });
+  }
+  if (Math.random() < rate.core){
+    var cn = tier==='boss'?2:1;
+    S.evoMats.mat_core=(S.evoMats.mat_core||0)+cn;
+    got.push({ kind:'mat', key:'mat_core', n:cn, name:D.EVOMATS.mat_core.name, emoji:D.EVOMATS.mat_core.emoji });
+  }
+  /* 3) 宠物碎片 / 完整宠物：从未拥有的宠物池中抽，Boss 概率更高 */
+  if (Math.random() < rate.shard){
+    var pool = D.PETS.filter(function(p){ return !isOwned(p.id); });
+    if (pool.length){
+      var target = pool[Math.floor(Math.random()*pool.length)];
+      var sn = tier==='boss'?8:(tier==='elite'?4:2);
+      S.shards[target.id]=(S.shards[target.id]||0)+sn;
+      got.push({ kind:'shard', key:target.id, n:sn, name:target.name+'碎片', emoji:'🧩' });
+    }
+  }
+  if (Math.random() < rate.wholePet){
+    var pool2 = D.PETS.filter(function(p){ return !isOwned(p.id); });
+    if (pool2.length){
+      /* 整宠偏向稀有：精英/Boss 才给，普通怪极少 */
+      var rares = pool2.filter(function(p){ return p.rar==='SR'||p.rar==='SSR'; });
+      var pickFrom = (rares.length && Math.random()<0.5) ? rares : pool2;
+      var whole = pickFrom[Math.floor(Math.random()*pickFrom.length)];
+      gainPet(whole.id);
+      got.push({ kind:'pet', key:whole.id, n:1, name:whole.name, emoji:'🐾' });
+    }
+  }
   if (got.length) save();
   return got;
+}
+/* 是否已拥有某宠物（图鉴解锁/仓库/队伍任一处） */
+function isOwned(id){
+  if (!S) return false;
+  if ((S.team||[]).some(function(p){return p.id===id;})) return true;
+  if (S.roster && S.roster[id]) return true;
+  if (S.codex && S.codex.pets && S.codex.pets[id]) return true;
+  return false;
+}
+/* ---------- v6.5 进化系统 ---------- */
+/* 返回 {can, reason, cost:{mat,core}, next:{lv,name}} */
+function evoInfo(pet){
+  if (!pet) return { can:false, reason:'无效宠物' };
+  var p = D.PET_BY_ID[pet.id];
+  var evo = pet.evo||0;
+  if (evo >= D.EVO_COST.length) return { can:false, reason:'已达最终形态' };
+  var cfg = D.EVO_COST[evo];
+  var matKey = 'mat_'+(p?p.elem:'light');
+  var haveMat = (S.evoMats[matKey]||0), haveCore=(S.evoMats.mat_core||0);
+  var reason = '';
+  if (pet.lv < cfg.lv) reason = '需要 Lv'+cfg.lv+'（当前 Lv'+pet.lv+'）';
+  else if (haveMat < cfg.mat) reason = D.EVOMATS[matKey].name+'不足（'+haveMat+'/'+cfg.mat+'）';
+  else if (haveCore < cfg.core) reason = '进化核心不足（'+haveCore+'/'+cfg.core+'）';
+  return {
+    can: !reason, reason:reason, matKey:matKey,
+    cost:{ mat:cfg.mat, core:cfg.core, lv:cfg.lv },
+    have:{ mat:haveMat, core:haveCore },
+    nextName:cfg.to
+  };
+}
+/* 执行进化：扣除素材、evo+1、回满属性 */
+function evolvePet(teamIndex){
+  if (!S) return { ok:false, msg:'尚未开始冒险' };
+  var pet = S.team[teamIndex||0];
+  if (!pet) return { ok:false, msg:'宠物不存在' };
+  var info = evoInfo(pet);
+  if (!info.can) return { ok:false, msg:info.reason };
+  var cfg = D.EVO_COST[pet.evo||0];
+  S.evoMats[info.matKey]-=cfg.mat;
+  S.evoMats.mat_core-=cfg.core;
+  pet.evo=(pet.evo||0)+1;
+  /* 同步到仓库 */
+  S.roster[pet.id]=pet;
+  pet.hp=curMaxHp(pet); pet.mp=curMaxMp(pet);
+  save();
+  var p=D.PET_BY_ID[pet.id];
+  return { ok:true, msg:'✨ '+p.name+' 进化为「'+cfg.to+'」形态！全属性 +12%', evo:pet.evo };
+}
+/* 用碎片召唤宠物 */
+function summonFromShards(id){
+  if (!S || !D.PET_BY_ID[id]) return { ok:false, msg:'宠物不存在' };
+  if (isOwned(id)) return { ok:false, msg:'已拥有该宠物' };
+  var need = D.SHARD_NEED[D.PET_BY_ID[id].rar]||12;
+  if ((S.shards[id]||0) < need) return { ok:false, msg:'碎片不足（'+(S.shards[id]||0)+'/'+need+'）' };
+  S.shards[id]-=need;
+  gainPet(id);
+  return { ok:true, msg:'🧩 集齐碎片，召唤成功：'+D.PET_BY_ID[id].name+'！' };
 }
 
 window.RPG_ENGINE = {
@@ -537,12 +655,13 @@ window.RPG_ENGINE = {
   maxHp:maxHp, maxMp:maxMp, petStat:petStat, curMaxHp:curMaxHp, curMaxMp:curMaxMp,
   expNeed:expNeed, addExp:addExp,
   activePet:activePet, alivePets:alivePets, firstAlive:firstAlive, healAll:healAll,
-  syncRoster:syncRoster, ownedIds:ownedIds, rosterState:rosterState, setTeam:setTeam, gainPet:gainPet,
+  syncRoster:syncRoster, ownedIds:ownedIds, rosterState:rosterState, setTeam:setTeam, gainPet:gainPet, isOwned:isOwned,
   discoverZone:discoverZone, exploreCount:exploreCount,
   damage:damage, monsterDamage:monsterDamage, monsterArmor:monsterArmor, forecast:forecast,
   monScale:monScale, critBoost:critBoost, talentPower:talentPower, hitCap:hitCap,
   ensureGradeLoaded:ensureGradeLoaded, pickQuestion:pickQuestion, formatBankQ:formatBankQ, judge:judge,
   quest:quest, curQuest:curQuest, bumpQuest:bumpQuest, completeQuest:completeQuest, turnInAvailable:turnInAvailable,
   sideQuest:sideQuest, acceptSide:acceptSide, bumpSide:bumpSide, sideTurnInAvailable:sideTurnInAvailable,
-  completeSide:completeSide, readySideForNPC:readySideForNPC, openSideForNPC:openSideForNPC, rollDrops:rollDrops
+  completeSide:completeSide, readySideForNPC:readySideForNPC, openSideForNPC:openSideForNPC,
+  rollDrops:rollDrops, evoInfo:evoInfo, evolvePet:evolvePet, summonFromShards:summonFromShards
 };

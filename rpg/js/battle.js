@@ -41,7 +41,7 @@ Battle.start = function(mon, lv, isBoss){
   var ai=E.firstAlive();
   if (ai>=0) E.S.active=ai;
   var pet=E.activePet();
-  var sc = E.monScale(lv, pet?pet.lv:1);
+  var sc = E.monScale(lv, pet?pet.lv:1, mon);
   this.monMaxHp = Math.round(mon.base.hp*sc.hp);
   this.monHp = this.monMaxHp;
   this.scaleInfo=sc;
@@ -51,7 +51,8 @@ Battle.start = function(mon, lv, isBoss){
   var box=document.getElementById('bLog'); if(box) box.innerHTML='';
   if (FX) FX.clear();
   var el=D.ELEMENTS[mon.elem];
-  log((isBoss?'👹 BOSS 登场':'⚔️ 遭遇野怪')+'：'+mon.name+'（'+el.icon+el.name+' Lv'+lv+'）');
+  var tierTag = D.isElite(mon) ? '🔶 精英' : '';
+  log((isBoss?'👹 BOSS 登场':(tierTag?'⚔️ '+tierTag+'怪':'⚔️ 遭遇野怪'))+'：'+mon.name+'（'+el.icon+el.name+' Lv'+lv+'）');
   /* 越级压制提示：怪物等级明显高于出战宠物时，明确警告难度 */
   if (sc.gapUp>0 && !isBoss){
     log('⚠️ 越级压制！怪物 Lv'+lv+' 高出你 '+sc.gap+' 级，攻防大幅增强（×'+(1+sc.gapUp).toFixed(1)+'），建议先练级或换克制属性。');
@@ -316,9 +317,9 @@ Battle.win = function(){
   E.bumpSide('kill', this.mon.key);
   if (this.isBoss) E.bumpSide('boss', this.mon.key);
   E.bumpSide('level');
-  /* 战斗掉落 */
-  var drops = E.rollDrops(this.isBoss);
-  var dropTxt = drops.map(function(d){ return (D.ITEMS[d.item]?D.ITEMS[d.item].emoji:'🎁')+D.ITEMS[d.item].name+'×'+d.n; }).join('、');
+  /* 战斗掉落（v6.5：补给 + 进化素材 + 碎片/整宠） */
+  var drops = E.rollDrops(this.mon, this.isBoss);
+  var dropTxt = drops.map(function(d){ return (d.emoji||'🎁')+d.name+'×'+d.n; }).join('、');
   E.save();
   log('🎉 胜利！获得 '+exp+' 经验、'+gold+' 金币'+(dropTxt?'；掉落 '+dropTxt:''));
   /* 胜利特效：礼花 + 掉落光柱 + 升级光柱 */

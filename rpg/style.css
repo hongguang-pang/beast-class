@@ -617,3 +617,27 @@ button{font-family:inherit;cursor:pointer;border:none;outline:none;}
 .ql-body small{font-size:10px;color:#9a8fbf;}
 .ql-item.cur .ql-body small{color:#ffd35c;}
 .ql-npc{flex:0 0 auto;font-size:10px;color:#8fe3ff;}
+/* ===== v6.5 随机抽宠 / 进化 / 碎片 / 素材 ===== */
+.reroll-btn{display:block;margin:2px auto 10px;padding:7px 18px;border-radius:20px;cursor:pointer;
+  background:linear-gradient(135deg,#7c3aed,#a78bfa);border:1px solid rgba(255,255,255,.25);
+  color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.3px;box-shadow:0 3px 12px #7c3aed66;}
+.reroll-btn:active{transform:translateY(1px);}
+.starter .st-order{position:absolute;top:-5px;left:-5px;width:16px;height:16px;border-radius:50%;
+  background:#ffd35c;color:#3a2600;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+.pc-evo{margin-left:6px;padding:3px 8px;border-radius:8px;cursor:pointer;font-size:10.5px;font-weight:800;
+  background:linear-gradient(135deg,#f5b301,#ff8a3d);border:none;color:#3a2600;}
+.pc-evo:active{transform:translateY(1px);}
+.bag-item.mat{background:#ffffff08;border:1px dashed #ffd35c44;}
+.bag-item.mat .bi-num{color:#ffd35c;}
+/* 宠物碎片 */
+.shard-box{display:flex;flex-direction:column;gap:6px;}
+.shard-empty{font-size:11px;color:#9a8fbf;padding:6px 2px;}
+.shard-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;
+  background:#0006;border:1px solid #ffffff18;}
+.shard-item.ready{background:#3a2a10aa;border-color:#ffd35c88;}
+.shard-name{flex:1;font-size:12px;color:#fff;}
+.shard-num{font-size:11px;color:#ffd35c;font-weight:800;}
+.shard-summon{padding:4px 12px;border-radius:8px;border:none;cursor:pointer;font-size:11px;font-weight:900;
+  background:linear-gradient(135deg,#f5b301,#ff8a3d);color:#3a2600;}
+/* 支线奖励 */
+.side-reward{font-size:10.5px;color:#ffd35c;margin-top:3px;}

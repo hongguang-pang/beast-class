@@ -404,7 +404,14 @@ World.draw = function(){
     if (self.mobRespawn[rk] && now-self.mobRespawn[rk]<20000) return; // 击杀后20秒重生
     var mon=D.MON_BY_KEY[m.key]; if(!mon)return;
     var bob=Math.sin(now/500+m.phase)*2;
-    self.imageSprite(D.monsterImg(mon), m.x, m.y, t*1.15, bob, 'rgba(0,0,0,.22)');
+    var elite=D.isElite(mon);
+    /* 精英怪：更大尺寸 + 红色底光 + 头顶 🔶 标记 */
+    self.imageSprite(D.monsterImg(mon), m.x, m.y, elite?t*1.4:t*1.15, bob, elite?'rgba(255,90,60,.45)':'rgba(0,0,0,.22)');
+    if(elite){
+      var ex=m.x*t-self.camX+t/2, ey=m.y*t-self.camY-t*0.62+bob;
+      c.save(); c.font=(t*0.46)+'px serif'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('🔶', ex, ey); c.restore();
+    }
   });
   /* NPC（用生成的卡通图，带名字标签；好感度高时头顶显示爱心） */
   MAP.npcs.forEach(function(n){

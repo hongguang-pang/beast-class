@@ -652,3 +652,24 @@ button{font-family:inherit;cursor:pointer;border:none;outline:none;}
 .kpm-legend{display:flex;flex-wrap:wrap;gap:10px;margin:6px 2px 10px;font-size:10.5px;}
 .kpm-done{color:#8fe3a8;}.kpm-weak{color:#ffd35c;}.kpm-none{color:#8a93a8;}
 .campaign-box .campaign-summary{font-size:12px;color:#d8d0f0;margin-bottom:6px;}
+/* ===== v6.6 年级进阶面板 ===== */
+.grade-panel{background:linear-gradient(135deg,#2a1f4a,#1b1533);border:1px solid #a78bfa55;
+  border-radius:12px;padding:10px 12px;margin-bottom:12px;}
+.grade-panel-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.grade-panel-top b{font-size:13px;color:#e0d4ff;}
+.grade-panel-top span{font-size:10.5px;color:#b9a8e8;}
+.grade-track{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px;}
+.grade-node{flex:1 1 0;min-width:24px;height:28px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:800;
+  background:#ffffff0d;border:1px solid #ffffff1a;color:#8a80a8;padding:0;}
+.grade-node.done{background:#2e7d4f;border-color:#5fd68a;color:#fff;}
+.grade-node.cur{background:linear-gradient(135deg,#f5b301,#ff8a3d);border-color:#ffd35c;color:#3a2600;
+  box-shadow:0 0 10px #ffb30166;}
+.grade-node.lock{opacity:.45;cursor:not-allowed;}
+.grade-node:active{transform:translateY(1px);}
+.grade-name{font-size:11px;color:#bdb0e0;margin-bottom:7px;}
+.grade-name b{color:#ffd35c;}
+.grade-graduate{display:block;width:100%;padding:8px;border-radius:9px;cursor:pointer;font-size:12.5px;font-weight:900;
+  background:linear-gradient(135deg,#f5b301,#ff7a3d);border:none;color:#3a2600;box-shadow:0 3px 12px #ff9a3d55;}
+.grade-graduate:active{transform:translateY(1px);}
+.grade-tip,.grade-max{font-size:10.5px;color:#9a8fbf;line-height:1.5;}
+.grade-max{color:#ffd35c;font-weight:800;}

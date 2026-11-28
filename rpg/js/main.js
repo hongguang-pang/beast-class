@@ -85,7 +85,8 @@ function wire(){
     });
   };
   W.onBoss = function(mon){
-    var lv=1 + D.BOSSES.findIndex(function(b){return b.key===mon.key;})*8;
+    var gBonus=(window.RPG_GRADES&&window.RPG_GRADES.gradeLvBonus)?window.RPG_GRADES.gradeLvBonus():0;
+    var lv=1 + D.BOSSES.findIndex(function(b){return b.key===mon.key;})*8 + gBonus;
     guardOverlevel(mon, lv, function(){
       B.start(mon, lv, true);
       U.show('battleView');

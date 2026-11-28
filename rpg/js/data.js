@@ -244,7 +244,11 @@ var BOSSES = [
   { key:'b03', name:'风暴领主', file:'b03-storm-lord.png',    elem:'light', base:{hp:340,atk:40,def:24,spd:18}, exp:210, gold:260, quest:'q_boss3' },
   { key:'b04', name:'熔岩巨兽', file:'b04-lava-beast.png',    elem:'fire',  base:{hp:380,atk:44,def:26,spd:14}, exp:260, gold:320, quest:'q_boss4' },
   { key:'b05', name:'冰霜女王', file:'b05-frost-queen.png',   elem:'water', base:{hp:420,atk:46,def:28,spd:20}, exp:320, gold:400, quest:'q_boss5' },
-  { key:'b06', name:'知识魔王', file:'b06-knowledge-lord.png',elem:'dark',  base:{hp:520,atk:52,def:32,spd:22}, exp:500, gold:666, quest:'q_boss6' }
+  { key:'b06', name:'知识魔王', file:'b06-knowledge-lord.png',elem:'dark',  base:{hp:520,atk:52,def:32,spd:22}, exp:500, gold:666, quest:'q_boss6' },
+  /* v6.6 新增 3 位 Boss（复用现有怪物形象作"进化霸主"，无需新增素材） */
+  { key:'b07', name:'糖果沼泽巨蟾', file:'e12-moss-golem.png',   elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
+  { key:'b08', name:'机械迷城守望者',file:'e16-crystal-golem.png',elem:'light', base:{hp:700,atk:64,def:40,spd:24}, exp:780, gold:980, quest:'q_boss8' },
+  { key:'b09', name:'星海观测者',   file:'e15-star-sprite.png',  elem:'dark',  base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' }
 ];
 /* 国内节点子资源请求需携带 sharecode：从当前页 URL 提取并追加到图片路径，
  * GitHub Pages 等无 sharecode 的环境 getSharecode 返回空串，行为不变。 */
@@ -354,38 +358,50 @@ var QUESTS = [
   { id:'q4', title:'知识宝藏', desc:'累计答对 30 道题', hint:'战斗中点「知识技能」或「必杀技」答题，答对就计入进度。累计答对 30 道后回学者处交付。', type:'quiz', need:30, reward:{gold:250, exp:180}, npc:'学者' },
   { id:'q_boss4', title:'熔岩巨兽', desc:'深入熔岩洞窟击败巨兽', hint:'深入「风暴高地」找熔岩巨兽（约 Lv25）。它是 🔥火属性，带 💧水属性宠物克制。建议 Lv26 以上再来。', type:'boss', boss:'b04', need:1, reward:{gold:500, exp:360}, npc:'学者' },
   { id:'q_boss5', title:'冰霜女王', desc:'挑战冰封之地的女王', hint:'到地图最上方的「知识圣殿」附近找冰霜女王（约 Lv33）。她是 💧水属性，带 🌿木属性宠物（木克水）克制。建议 Lv34 以上。', type:'boss', boss:'b05', need:1, reward:{gold:650, exp:450}, npc:'村长' },
-  { id:'q_boss6', title:'终章 · 知识魔王', desc:'击败知识魔王，守护知识大陆', hint:'最终 Boss 在「知识圣殿」深处（约 Lv41）。知识魔王是 🌑暗属性，带 ✨光属性宠物（光克暗），先点满天赋、备足药水再战。建议 Lv42 以上。', type:'boss', boss:'b06', need:1, reward:{gold:1000, exp:800}, npc:'村长' }
+  { id:'q_boss6', title:'终章 · 知识魔王', desc:'击败知识魔王，守护知识大陆', hint:'最终 Boss 在「知识圣殿」深处（约 Lv41）。知识魔王是 🌑暗属性，带 ✨光属性宠物（光克暗），先点满天赋、备足药水再战。建议 Lv42 以上。', type:'boss', boss:'b06', need:1, reward:{gold:1000, exp:800}, npc:'村长' },
+  /* v6.6 追加挑战：击败魔王后开启的隐藏区域守护者 */
+  { id:'q_boss7', title:'隐藏关 · 糖果沼泽巨蟾', desc:'深入糖果沼泽，击败盘踞的巨蟾', hint:'地图最下方的「糖果沼泽」（Lv29 左右）藏着一只 💧水属性巨蟾。带 🌿木属性宠物（木克水）克制它。沼泽向导可以指路。', type:'boss', boss:'b07', need:1, reward:{gold:1200, exp:900}, npc:'沼泽向导' },
+  { id:'q_boss8', title:'隐藏关 · 机械迷城守望者', desc:'进入机械迷城，击败远古守望者', hint:'地图最右侧「机械迷城」（Lv33 左右）的守望者是 ✨光属性，带 🌑暗属性宠物（暗克光）更易获胜。', type:'boss', boss:'b08', need:1, reward:{gold:1500, exp:1100}, npc:'探险家' },
+  { id:'q_boss9', title:'真·终章 · 星海观测者', desc:'登上星海观测台，挑战 ultimate 守护者', hint:'地图左上角「星海观测台」（Lv37 左右）藏着终极守护者 🌑暗属性。带 ✨光属性宠物、备足至尊药水，点满天赋再来。星象师知晓它的秘密。', type:'boss', boss:'b09', need:1, reward:{gold:2000, exp:1500}, npc:'星象师' }
 ];
 
 /* ---------- 地图配置 ---------- */
-/* 世界 64x48 格；每格 30px。五个区域按 x/y 划分，越靠上/右越危险。 */
+/* v6.6：世界扩到 80x56 格；每格 30px。五个 inicial 区域 + 三个新区域，越靠上/右越危险。 */
 var MAP_CFG = {
-  cols:64, rows:48, tile:30,
+  cols:80, rows:56, tile:30,
   zones:[
     { id:0, name:'新手草原', color:'#3c6b3f', y0:30, y1:48, x0:0,  x1:38, monsters:['e01','e02','e11','e17','e18','e19','e20'] },
     { id:1, name:'蘑菇森林', color:'#2f5d3a', y0:20, y1:30, x0:8,  x1:40, monsters:['e03','e04','e12','e13','e21','e22','e23','e24','e25','e26'] },
     { id:2, name:'玩具谷/沙漠', color:'#8a7a3f', y0:16, y1:28, x0:40, x1:64, monsters:['e05','e06','e07','e15','e27','e28','e29','e30','e31','e32'] },
     { id:3, name:'风暴高地', color:'#4a5570', y0:6,  y1:20, x0:20, x1:52, monsters:['e08','e09','e10','e14','e16','e33','e34','e35','e36','e37','e38','e39','e40'] },
-    { id:4, name:'知识圣殿', color:'#5b4a72', y0:0,  y1:10, x0:40, x1:64, monsters:[] }
+    { id:4, name:'知识圣殿', color:'#5b4a72', y0:0,  y1:10, x0:40, x1:64, monsters:[] },
+    /* v6.6 新区域 */
+    { id:5, name:'糖果沼泽', color:'#7a4a6b', y0:48, y1:56, x0:20, x1:64, monsters:['e13','e22','e24','e30','e31','e38'] },
+    { id:6, name:'机械迷城', color:'#4a5a7a', y0:16, y1:48, x0:64, x1:80, monsters:['e16','e25','e33','e36','e39','e40'] },
+    { id:7, name:'星海观测台', color:'#3a3a6b', y0:0,  y1:10, x0:0,  x1:40, monsters:['e15','e34','e37','e40'] }
   ],
-  /* NPC 位置（格坐标）：村长/探险家/训练师/学者 + 商店 */
+  /* NPC 位置（格坐标）：村长/探险家/训练师/学者 + 商店 + 新增 2 位 */
   npcs:[
     { name:'村长',   x:20, y:40, color:'#ffd777', icon:'👴', img:'npc-chief.png',      role:'quest' },
     { name:'探险家', x:30, y:42, color:'#8fe3a8', icon:'🧭', img:'npc-explorer.png',   role:'quest' },
     { name:'训练师', x:14, y:36, color:'#7ad0ff', icon:'🥋', img:'npc-trainer.png',    role:'quest' },
     { name:'学者',   x:34, y:38, color:'#d7b3ff', icon:'📖', img:'npc-scholar.png',    role:'quest' },
-    { name:'药剂师', x:24, y:42, color:'#ff9db1', icon:'🧑‍⚕️', img:'npc-pharmacist.png', role:'shop' }
+    { name:'药剂师', x:24, y:42, color:'#ff9db1', icon:'🧑‍⚕️', img:'npc-pharmacist.png', role:'shop' },
+    { name:'沼泽向导', x:44, y:51, color:'#ff9ed8', icon:'🧙', img:'npc-scholar.png',   role:'quest' },
+    { name:'星象师', x:18, y:5,  color:'#b0a4ff', icon:'🔭', img:'npc-trainer.png',    role:'quest' }
   ],
   /* Boss 站位 */
   bosses:[
     { key:'b01', x:22, y:24 }, { key:'b02', x:50, y:22 },
     { key:'b03', x:36, y:12 }, { key:'b04', x:54, y:24 },
-    { key:'b05', x:46, y:6  }, { key:'b06', x:56, y:4  }
+    { key:'b05', x:46, y:6  }, { key:'b06', x:56, y:4  },
+    { key:'b07', x:34, y:52 }, { key:'b08', x:72, y:32 }, { key:'b09', x:20, y:4 }
   ],
   /* 宝箱位置 */
   chests:[
     { x:16,y:44 },{ x:28,y:34 },{ x:44,y:26 },{ x:50,y:14 },
-    { x:30,y:22 },{ x:58,y:20 },{ x:40,y:8 },{ x:12,y:26 }
+    { x:30,y:22 },{ x:58,y:20 },{ x:40,y:8 },{ x:12,y:26 },
+    { x:52,y:52 },{ x:70,y:44 },{ x:74,y:20 },{ x:10,y:6 }
   ],
   spawn:{ x:20, y:43 }
 };

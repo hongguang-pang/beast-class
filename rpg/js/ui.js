@@ -49,8 +49,8 @@ UI.show = function(view){
     if (window.RPG_AUDIO && !window.RPG_AUDIO.isMuted()) window.RPG_AUDIO.playBGM('world');
   } else { W.enabled=false; }
   if (view==='titleView'){ if(window.RPG_AUDIO) window.RPG_AUDIO.playBGM('none'); }
-  if (view==='partyView') UI.renderParty();
-  if (view==='questView'){ UI.renderQuestCenter(); UI.bindQuestTabs(); }
+  if (view==='partyView'){ if(E.syncAllProgress) E.syncAllProgress(); UI.renderParty(); }
+  if (view==='questView'){ if(E.syncAllProgress) E.syncAllProgress(); UI.renderQuestCenter(); UI.bindQuestTabs(); }
   if (view==='codexView') UI.renderCodex();
   if (view==='switchView') UI.renderSwitch();
   if (view==='talentsView') UI.renderTalents();
@@ -263,10 +263,39 @@ UI.renderParty = function(){
 /* 知识点掌握/关卡链渲染（队伍页与任务中心共用） */
 UI.renderCampaignBox = function(cb){
   if (!cb || !window.RPG_CAMPAIGN || !E.S || !E.S.campaign) return;
-  var C=window.RPG_CAMPAIGN, camp=E.S.campaign;
+  var C=window.RPG_CAMPAIGN, camp=E.S.campaign, G=window.RPG_GRADES;
   var cov=C.coverage(E.S);
   var gname=((window.GRADES||[]).find(function(g){return g.id===camp.grade;})||{}).name||'';
-  var h='<div class="campaign-summary">📚 '+esc(gname)+
+  var h='';
+
+  /* v6.6：年级进阶面板（12 年级长期成长线） */
+  if (G){
+    var grads=window.GRADES||[];
+    var curIdx=G.gradeIndex(camp.grade);
+    var gradCount=G.graduateCount();
+    var canGrad=G.canGraduate(camp.grade);
+    var ng=G.nextGrade(camp.grade);
+    h+='<div class="grade-panel">'+
+      '<div class="grade-panel-top"><b>🎓 年级进阶</b><span>已毕业 '+gradCount+' / '+grads.length+' 年级</span></div>'+
+      '<div class="grade-track">';
+    grads.forEach(function(g,i){
+      var cls='grade-node'+(i===curIdx?' cur':'')+(G.isGraduated(g.id)?' done':'')+(G.canSwitch(g.id)?'':' lock');
+      h+='<button class="'+cls+'" data-grade="'+g.id+'" title="'+esc(g.name)+'">'+
+        (G.isGraduated(g.id)?'✓':(i===curIdx?'▶':(G.canSwitch(g.id)?esc(g.short):'🔒')))+'</button>';
+    });
+    h+='</div>';
+    h+='<div class="grade-name">当前：<b>'+esc(gname)+'</b>'+(ng?' · 下一站 '+esc(G.gradeInfo(ng.id).name):' · 已到最高年级')+'</div>';
+    if (canGrad && ng){
+      h+='<button class="grade-graduate" id="btnGraduate">🎓 毕业！解锁 '+esc(G.gradeInfo(ng.id).name)+'</button>';
+    } else if (!ng){
+      h+='<div class="grade-max">🏆 已通关全部 12 年级，你是真正的大陆守护者！</div>';
+    } else {
+      h+='<div class="grade-tip">知识点覆盖达到 90% 即可毕业进入下一年级（高年级怪物更强）</div>';
+    }
+    h+='</div>';
+  }
+
+  h+='<div class="campaign-summary">📚 '+esc(gname)+
     ' · 覆盖 '+cov.covered+'/'+cov.total+' 知识点（'+cov.pct+'%）· 关卡 '+cov.levelsCleared+'/'+cov.levelsTotal+'</div>'+
     '<div class="campaign-progress"><i style="width:'+cov.pct+'%"></i></div>'+
     '<div class="kpm-legend"><span class="kpm-done">■ 已掌握</span><span class="kpm-weak">■ 薄弱（需复习）</span><span class="kpm-none">■ 未覆盖</span></div>'+
@@ -285,6 +314,8 @@ UI.renderCampaignBox = function(cb){
   });
   h+='</div>';
   cb.innerHTML=h;
+
+  /* 关卡点击 */
   Array.prototype.forEach.call(cb.querySelectorAll('.campaign-item'),function(b){
     b.addEventListener('click',function(){
       var idx=+b.getAttribute('data-i');
@@ -293,6 +324,42 @@ UI.renderCampaignBox = function(cb){
       UI.renderCampaignBox(document.getElementById('campaignBox'));
       UI.renderCampaignBox(document.getElementById('campaignBoxQuest'));
     });
+  });
+  /* 年级节点点击（切换年级，需题库分片异步加载） */
+  Array.prototype.forEach.call(cb.querySelectorAll('.grade-node'),function(b){
+    b.addEventListener('click',function(){
+      var gid=b.getAttribute('data-grade');
+      if (!G.canSwitch(gid)){ UI.toast('该年级尚未解锁 · 先毕业当前年级'); return; }
+      if (gid===E.S.grade){ UI.toast('已经在'+gname+'了'); return; }
+      UI.toast('正在加载 '+esc(G.gradeInfo(gid).name)+' 题库…');
+      G.switchGrade(gid, function(ok, why){
+        if (!ok){ UI.toast('加载失败，请检查网络后重试'); return; }
+        UI.toast('📚 已切换到 '+G.gradeInfo(gid).name+' · 知识点已更新');
+        UI.renderCampaignBox(document.getElementById('campaignBox'));
+        UI.renderCampaignBox(document.getElementById('campaignBoxQuest'));
+        UI.updateHUD();
+      });
+    });
+  });
+  /* 毕业按钮 */
+  var gb=document.getElementById('btnGraduate');
+  if (gb) gb.addEventListener('click',function(){
+    var r=G.doGraduate();
+    if (!r){ UI.toast('还没满足毕业条件'); return; }
+    if (r.to){
+      UI.dialog('🎓 毕业啦！', '恭喜你完成 <b>'+esc(r.name)+'</b> 的全部知识点！<br><br>'+
+        '已解锁 <b>'+esc(G.gradeInfo(r.to).name)+'</b>，更多知识点与更强的 Boss 在等着你。<br>'+
+        '切换年级后，野外怪物会变得更强，记得练级和进化宠物！',
+        function(){
+          G.switchGrade(r.to, function(ok){
+            UI.renderCampaignBox(document.getElementById('campaignBox'));
+            UI.renderCampaignBox(document.getElementById('campaignBoxQuest'));
+            UI.updateHUD();
+          });
+        });
+    } else {
+      UI.toast('🏆 全部年级通关！');
+    }
   });
 };
 

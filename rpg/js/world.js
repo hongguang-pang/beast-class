@@ -1,3 +1,6 @@
+/* v6.6 年级难度加成：已毕业年级越多，野外怪等级越高 */
+function gradeLv(){ return (window.RPG_GRADES && window.RPG_GRADES.gradeLvBonus) ? window.RPG_GRADES.gradeLvBonus() : 0; }
+
 /* ============================================================
  * 知识大陆 · 知识远征  —  地图探索
  * Canvas 俯视地图 / 碰撞 / 虚拟摇杆 / 随机遇敌 / 交互触发
@@ -291,7 +294,7 @@ World.tryEncounter = function(){
   var mk = z.monsters[Math.floor(Math.random()*z.monsters.length)];
   var mon = D.MON_BY_KEY[mk];
   /* 按区域给怪物等级加成 */
-  var lv = 1 + z.id*4 + Math.floor(Math.random()*3);
+  var lv = 1 + z.id*4 + Math.floor(Math.random()*3) + gradeLv();
   this.encounterCooldown=2;
   if (this.onEncounter) this.onEncounter(mon, lv, false);
 };
@@ -315,7 +318,7 @@ World.checkTileEvent = function(){
     if (self.mobRespawn[rk] && now-self.mobRespawn[rk]<20000) continue;
     if (m.x===gx && m.y===gy){
       var mon=D.MON_BY_KEY[m.key]; var z=self.zoneAt(m.x,m.y);
-      var lv=1+(z?z.id:0)*4+Math.floor(Math.random()*3);
+      var lv=1+(z?z.id:0)*4+Math.floor(Math.random()*3)+gradeLv();
       self.pendingMob=m;
       if (self.onEncounter) self.onEncounter(mon, lv, false);
       break;
@@ -336,7 +339,7 @@ World.interact = function(){
   if (nearMob){
     var mon=D.MON_BY_KEY[nearMob.key];
     var z=this.zoneAt(nearMob.x,nearMob.y);
-    var lv=1+(z?z.id:0)*4+Math.floor(Math.random()*3);
+    var lv=1+(z?z.id:0)*4+Math.floor(Math.random()*3)+gradeLv();
     this.pendingMob=nearMob;
     if (this.onEncounter) this.onEncounter(mon, lv, false);
     return;

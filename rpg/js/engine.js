@@ -92,6 +92,15 @@ function migrate(s){
   if (!s.side.accepted) s.side.accepted = {};
   if (!s.side.done) s.side.done = {};
   if (!s.side.prog) s.side.prog = {};
+  /* v6.6：老档补齐支线统计基线。已接支线用「当前累计-现有进度」反推，保留原有进度。 */
+  if (!s.side.base) s.side.base = {};
+  var _st = s.stats || {};
+  (D.SIDE_QUESTS||[]).forEach(function(q){
+    if (s.side.base[q.id] || !s.side.accepted[q.id]) return;
+    var cur = q.type==='kill'?(_st.kills||0):q.type==='chest'?(_st.chests||0):q.type==='quiz'?(_st.quizOk||0):0;
+    var kept = s.side.prog[q.id]||0;
+    s.side.base[q.id] = Math.max(0, cur-kept);
+  });
   if (!s.chestsOpened) s.chestsOpened = {};
   if (!s.bossDefeated) s.bossDefeated = {};
   if (!s.explored) s.explored = { 0:1 };   /* 老档：默认把当前所在区域视为已探索 */
@@ -445,21 +454,37 @@ function judge(q, input){
 /* ---------- 任务进度 ---------- */
 function quest(id){ return D.QUESTS.find(function(q){return q.id===id;}); }
 function curQuest(){ return S ? quest(S.quests.active) : null; }
+
+/* v6.6：任务进度统一从「全局累计状态」回填计算。
+ * 修复：玩家提前打死 Boss/提前答题开箱后再接任务，进度应被正确认可，
+ * 而不是只认「接任务之后」的增量事件。全局来源是唯一可信进度。 */
+function questProgressFromStats(q){
+  if (!S || !q) return 0;
+  var st = S.stats || {};
+  if (q.type==='boss') return S.bossDefeated && S.bossDefeated[q.boss] ? q.need : 0;
+  if (q.type==='level') return Math.max.apply(null, (S.team||[{lv:1}]).map(function(p){return p.lv||1;}));
+  if (q.type==='kill')  return st.kills||0;
+  if (q.type==='chest') return st.chests||0;
+  if (q.type==='quiz')  return st.quizOk||0;
+  return 0;
+}
+/* 刷新某条主线任务的进度（从全局回填），返回是否刚好本次达成 */
+function syncQuestProgress(q){
+  if (!S || !q) return false;
+  var was = (S.quests.prog[q.id]||0) >= q.need;
+  S.quests.prog[q.id] = questProgressFromStats(q);
+  var now = (S.quests.prog[q.id]||0) >= q.need;
+  return (!was && now);  // 本次新达成
+}
 function bumpQuest(type, param){
   if (!S) return null;
   var q = curQuest(); if (!q) return null;
-  var prog = S.quests.prog;
-  if (q.type==='boss'){
-    if (param===q.boss) prog[q.id]=q.need; else return null;
-  } else if (q.type==='level'){
-    var maxLv = Math.max.apply(null, S.team.map(function(p){return p.lv;}));
-    prog[q.id] = maxLv;
-  } else if (type===q.type){
-    prog[q.id] = (prog[q.id]||0) + 1;
-  } else return null;
-  var done = prog[q.id] >= q.need;
+  /* 只处理与当前任务类型匹配的事件（其他类型无需刷新） */
+  if (type && q.type!=='boss' && q.type!=='level' && q.type!==type) return null;
+  if (q.type==='boss' && param && param!==q.boss) return null;
+  var justDone = syncQuestProgress(q);
   save();
-  return { quest:q, done:done, prog:prog[q.id] };
+  return { quest:q, done:(S.quests.prog[q.id]||0)>=q.need, prog:S.quests.prog[q.id], justDone:justDone };
 }
 function completeQuest(){
   if (!S) return null;
@@ -478,34 +503,54 @@ function completeQuest(){
 function turnInAvailable(){
   if (!S) return false;
   var q=curQuest(); if(!q) return false;
+  /* v6.6：实时从全局状态回填，保证「提前打死 Boss / 提前答题」后交付被认可 */
+  var p = questProgressFromStats(q);
+  if (p > (S.quests.prog[q.id]||0)){ S.quests.prog[q.id]=p; save(); }
   return (S.quests.prog[q.id]||0) >= q.need;
 }
 
 /* ---------- 支线任务 ---------- */
 function sideQuest(id){ return D.SIDE_QUESTS.find(function(q){return q.id===id;}); }
+/* v6.6：支线累计类任务记录「接取时的全局基线」，进度=当前累计-基线，
+ * 避免提前完成的战绩被重复计数；boss 类直接读 bossDefeated。 */
+function sideStatBase(q){
+  if (!S) return 0;
+  var st=S.stats||{};
+  if (q.type==='kill')  return st.kills||0;
+  if (q.type==='chest') return st.chests||0;
+  if (q.type==='quiz')  return st.quizOk||0;
+  if (q.type==='level') return 0;
+  return 0;
+}
+function sideProgressFromStats(q){
+  if (!S || !q) return 0;
+  if (q.type==='boss') return S.bossDefeated && S.bossDefeated[q.boss] ? q.need : 0;
+  if (q.type==='level') return Math.max.apply(null,(S.team||[{lv:1}]).map(function(p){return p.lv||1;}));
+  var base=(S.side.base&&S.side.base[q.id])||0;
+  var cur=sideStatBase(q);
+  return Math.max(0, cur-base);
+}
 function acceptSide(id){
   if (!S) return null;
   var q=sideQuest(id); if(!q) return null;
   if (S.side.done[id]) return { q:q, status:'done' };
   if (S.side.accepted[id]) return { q:q, status:'accepted' };
-  S.side.accepted[id]=1; S.side.prog[id]=0; save();
+  if (!S.side.base) S.side.base={};
+  S.side.base[q.id]=sideStatBase(q);
+  S.side.accepted[id]=1; S.side.prog[id]=sideProgressFromStats(q); save();
   return { q:q, status:'new' };
 }
-/* 支线进度推进：击杀/答题/开箱/等级/Boss 都会调用，遍历所有已接支线 */
+/* 支线进度推进：v6.6 统一从全局状态回填（含提前击杀 Boss） */
 function bumpSide(type, param){
   if (!S) return [];
   var changed=[];
   D.SIDE_QUESTS.forEach(function(q){
     if (!S.side.accepted[q.id] || S.side.done[q.id]) return;
-    var prog=S.side.prog[q.id]||0;
-    if (q.type==='boss'){ if (param===q.boss) prog=q.need; else return; }
-    else if (q.type==='level'){
-      var maxLv=Math.max.apply(null,S.team.map(function(p){return p.lv;}));
-      prog=maxLv;
-    }
-    else if (type===q.type){ prog+=1; }
-    else return;
-    var was=prog;
+    if (type && q.type!=='boss' && q.type!=='level' && q.type!==type) return;
+    if (q.type==='boss' && param && param!==q.boss) return;
+    var was=S.side.prog[q.id]||0;
+    var prog=sideProgressFromStats(q);
+    if (prog<=was) return;
     S.side.prog[q.id]=prog;
     changed.push({ q:q, prog:prog, done:prog>=q.need, gained:prog-was });
   });
@@ -515,6 +560,9 @@ function bumpSide(type, param){
 function sideTurnInAvailable(id){
   if (!S) return false;
   var q=sideQuest(id); if(!q||!S.side.accepted[id]||S.side.done[id]) return false;
+  /* 实时回填 */
+  var p=sideProgressFromStats(q);
+  if (p>(S.side.prog[id]||0)){ S.side.prog[id]=p; save(); }
   return (S.side.prog[id]||0) >= q.need;
 }
 function completeSide(id){
@@ -653,6 +701,19 @@ function summonFromShards(id){
   return { ok:true, msg:'🧩 集齐碎片，召唤成功：'+D.PET_BY_ID[id].name+'！' };
 }
 
+/* v6.6：渲染任务界面前，统一从全局状态回填所有主线/支线进度 */
+function syncAllProgress(){
+  if (!S) return;
+  var q=curQuest(); if(q) syncQuestProgress(q);
+  (D.SIDE_QUESTS||[]).forEach(function(sq){
+    if (S.side.accepted[sq.id] && !S.side.done[sq.id]){
+      var p=sideProgressFromStats(sq);
+      if (p>(S.side.prog[sq.id]||0)) S.side.prog[sq.id]=p;
+    }
+  });
+  save();
+}
+
 window.RPG_ENGINE = {
   SAVE_KEY:SAVE_KEY, lsGet:lsGet, lsSet:lsSet,
   load:load, save:save, hasSave:hasSave, init:init, reset:reset,
@@ -666,6 +727,7 @@ window.RPG_ENGINE = {
   monScale:monScale, critBoost:critBoost, talentPower:talentPower, hitCap:hitCap,
   ensureGradeLoaded:ensureGradeLoaded, pickQuestion:pickQuestion, formatBankQ:formatBankQ, judge:judge,
   quest:quest, curQuest:curQuest, bumpQuest:bumpQuest, completeQuest:completeQuest, turnInAvailable:turnInAvailable,
+  questProgressFromStats:questProgressFromStats, syncAllProgress:syncAllProgress,
   sideQuest:sideQuest, acceptSide:acceptSide, bumpSide:bumpSide, sideTurnInAvailable:sideTurnInAvailable,
   completeSide:completeSide, readySideForNPC:readySideForNPC, openSideForNPC:openSideForNPC,
   rollDrops:rollDrops, evoInfo:evoInfo, evolvePet:evolvePet, summonFromShards:summonFromShards

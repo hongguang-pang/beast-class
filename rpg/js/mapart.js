@@ -37,7 +37,11 @@ var PAL={
   1:{g:'#2f603c',g2:'#285134',grass:'#469a54',flower:['#ff8fa3','#ffd166','#c9a7ff'],tree:['#1f5e2e','#2b7c3b','#194d26']},
   2:{g:'#c0a165',g2:'#b09257',grass:'#e0c983',flower:['#e07a5f','#f4d35e','#fff1c9'],tree:['#7fa05b','#93b066']},
   3:{g:'#606b88',g2:'#525c78',grass:'#8b96b6',flower:['#cfe3ff','#ffffff','#b9d6ff'],tree:['#3f7261','#4f8370']},
-  4:{g:'#63507d',g2:'#55436e',grass:'#9580c4',flower:['#ffe3a3','#e0c8ff','#fff'],tree:['#7d5fba','#9573d1']}
+  4:{g:'#63507d',g2:'#55436e',grass:'#9580c4',flower:['#ffe3a3','#e0c8ff','#fff'],tree:['#7d5fba','#9573d1']},
+  /* v6.6 新区域 */
+  5:{g:'#8a5a7d',g2:'#7a4a6e',grass:'#c98fb5',flower:['#ffd1e8','#ffb3d9','#ffe8a3'],tree:['#6d4a7a','#8a5f9c']},
+  6:{g:'#4a5a7a',g2:'#3f4d6b',grass:'#7a94b8',flower:['#a9e5ff','#ffd166','#ffffff'],tree:['#3f6a8a','#527da0']},
+  7:{g:'#3a3a6b',g2:'#2f2f5a',grass:'#5a5a9c',flower:['#ffe9a0','#d0c8ff','#ffffff'],tree:['#4a4a8c','#5f5fae']}
 };
 
 /* ---------- 装饰元素 ---------- */
@@ -148,7 +152,11 @@ function drawRoads(c,T){
     // 高地→各 Boss
     [[40,17],[36,13],[36,12]],
     [[50,10],[46,7],[46,6]],
-    [[50,10],[54,8],[56,4]]
+    [[50,10],[54,8],[56,4]],
+    // v6.6 新区域道路：村庄→糖果沼泽、沙漠→机械迷城、圣殿→星海观测台
+    [[28,41],[34,45],[40,49],[44,51]],
+    [[50,22],[60,24],[70,28],[72,32]],
+    [[46,6],[40,5],[30,5],[20,4],[18,5]]
   ];
   function path(pts){ c.beginPath(); c.moveTo(pts[0][0]*T+T/2,pts[0][1]*T+T/2);
     for(var i=1;i<pts.length;i++) c.lineTo(pts[i][0]*T+T/2,pts[i][1]*T+T/2); }
@@ -311,6 +319,22 @@ A.build = function(obstacles){
       runeTile(c,x,y,T);
       if(h3>0.86) crystal(c,x+T*0.5,y+T*0.72,'#c79bff');
       if(h3>0.66) glowDot(c,x+T*0.28,y+T*0.4,'#d9a8ff');
+    } else if(z.id===5){
+      /* 糖果沼泽：糖霜草 + 彩色蘑菇 + 气泡 */
+      if(h3>0.4) grassTuft(c,x+T*0.4,y+T-6,'#e8a0c8',0.7);
+      if(h3>0.78) mushroom(c,x+T*0.4,y+T*0.7,h3>0.9?'#ff9ed8':'#ffe08a');
+      if(h3>0.9) glowDot(c,x+T*0.3,y+T*0.5,'#ffd1e8');
+      if(h3<0.12) ellipse(c,x+T*0.55,y+T*0.5,T*0.12,T*0.1,'#ffffff2a');
+    } else if(z.id===6){
+      /* 机械迷城：齿轮纹 + 金属接缝 + 电弧 */
+      if(h3>0.55){ c.strokeStyle='#8fd0ff22'; c.lineWidth=1; c.beginPath(); c.arc(x+T*0.5,y+T*0.5,T*0.22,0,6.2832); c.stroke(); }
+      if(h3>0.82) pebbles(c,x+T*0.3,y+T*0.7,'#0a142840');
+      if(h3>0.94) glowDot(c,x+T*0.4,y+T*0.4,'#a9e5ff');
+    } else if(z.id===7){
+      /* 星海观测台：星尘 + 星座连线 + 星团 */
+      if(h3>0.6) glowDot(c,x+T*0.4,y+T*0.45,'#ffe9a0');
+      if(h3>0.88){ c.strokeStyle='#c8c0ff33'; c.lineWidth=0.8; c.beginPath(); c.moveTo(x+3,y+4); c.lineTo(x+T*0.5,y+T*0.4); c.lineTo(x+T-3,y+6); c.stroke(); }
+      if(h3<0.1) crystal(c,x+T*0.5,y+T*0.7,'#d0c8ff');
     }
   }
 

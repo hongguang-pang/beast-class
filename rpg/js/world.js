@@ -270,12 +270,8 @@ World.step = function(dt){
   if (!this.blocked(this.px, ny)) this.py=ny; else this.vy=0;
   this.updateCamSmooth(dt);
   if (E.S) E.S.stats.steps++;
-  /* 随机遇敌：按实际移动距离判定 */
-  this.moveTimer += spd*dt;
-  if (this.moveTimer > 2.2){
-    this.moveTimer=0;
-    this.tryEncounter();
-  }
+  /* v6.5.2：取消随机遇敌——不再凭空触发战斗。
+   * 只有踩到/靠近地图上「看得见的怪物」才开战（见 checkTileEvent / interact）。 */
   /* 自动触发脚下事件 */
   this.checkTileEvent();
   this.savePosThrottled();
@@ -392,11 +388,27 @@ World.draw = function(){
   }
   /* 动态水面波光（在底图之上，随时间流动） */
   this.drawWaterShimmer(now);
-  /* 宝箱 */
+  /* 宝箱：🎁 + 金色呼吸光柱 + 名字牌，远距离也能一眼找到 */
   var self=this;
   Object.keys(this.chests).forEach(function(i){
     var ch=self.chests[i];
     self.sprite('🎁', ch.x, ch.y, true);
+    var gx=ch.x*t-self.camX+t/2, gy=ch.y*t-self.camY;
+    var pulse=0.6+0.4*Math.sin(now/360+ch.x);
+    c.save();
+    /* 底部金色光环 + 上升的低透明光柱 */
+    c.globalAlpha=pulse; c.fillStyle='rgba(255,211,92,.28)';
+    c.beginPath(); c.ellipse(gx,gy+t*0.72,t*0.5,t*0.2,0,0,6.2832); c.fill();
+    var grd=c.createLinearGradient(gx,gy-t*1.6,gx,gy+t*0.6);
+    grd.addColorStop(0,'rgba(255,211,92,0)'); grd.addColorStop(1,'rgba(255,211,92,'+(0.16*pulse)+')');
+    c.fillStyle=grd; c.fillRect(gx-t*0.28,gy-t*1.6,t*0.56,t*2.2);
+    /* 名字牌 */
+    c.globalAlpha=1; c.font='bold 10px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+    var nm='宝箱', tw=c.measureText(nm).width+10;
+    c.fillStyle='rgba(90,60,10,.85)';
+    if(c.roundRect){c.roundRect(gx-tw/2,gy-t*0.62-14,tw,14,7);c.fill();}else c.fillRect(gx-tw/2,gy-t*0.62-14,tw,14);
+    c.fillStyle='#ffd35c'; c.fillText(nm,gx,gy-t*0.62-7);
+    c.restore();
   });
   /* 可见野生怪物（用生成的卡通图，带轻微上下浮动） */
   this.mobs.forEach(function(m){
@@ -407,11 +419,19 @@ World.draw = function(){
     var elite=D.isElite(mon);
     /* 精英怪：更大尺寸 + 红色底光 + 头顶 🔶 标记 */
     self.imageSprite(D.monsterImg(mon), m.x, m.y, elite?t*1.4:t*1.15, bob, elite?'rgba(255,90,60,.45)':'rgba(0,0,0,.22)');
-    if(elite){
-      var ex=m.x*t-self.camX+t/2, ey=m.y*t-self.camY-t*0.62+bob;
-      c.save(); c.font=(t*0.46)+'px serif'; c.textAlign='center'; c.textBaseline='middle';
-      c.fillText('🔶', ex, ey); c.restore();
-    }
+    /* v6.5.2：可见怪物头顶标等级 + 名字，走到跟前先看清强弱再决定是否开战 */
+    var lx=m.x*t-self.camX+t/2, ly=m.y*t-self.camY-t*(elite?0.95:0.72)+bob;
+    var mz=self.zoneAt(m.x,m.y);
+    var mlv=1+(mz?mz.id:0)*4+((m.x*7+m.y*13)%3);  // 与触发等级同区间，稳定不跳变
+    c.save();
+    c.font='bold '+(t*0.30)+'px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+    var mtxt=(elite?'🔶 ':'Lv')+mlv+(elite?(' · '+mon.name):'');
+    var tw=c.measureText(mtxt).width+8;
+    c.fillStyle=elite?'rgba(120,20,10,.82)':'rgba(20,24,42,.78)';
+    c.fillRect(lx-tw/2, ly-t*0.30, tw, t*0.52);
+    c.fillStyle=elite?'#ffd35c':'#dfe9ff';
+    c.fillText(mtxt, lx, ly-t*0.04);
+    c.restore();
   });
   /* NPC（用生成的卡通图，带名字标签；好感度高时头顶显示爱心） */
   MAP.npcs.forEach(function(n){
@@ -508,9 +528,16 @@ World.drawMiniMap = function(){
   });
   /* 点位：只在已探索区域显示 */
   var self=this;
-  Object.keys(this.chests).forEach(function(i){ var c=self.chests[i];
-    if(!known(self.zoneAt(c.x,c.y).id))return;
-    mc2.fillStyle='#ffd35c'; mc2.fillRect(c.x*sx-1.5,c.y*sy-1.5,3,3); });
+  /* v6.5.1：宝箱始终显示（不受迷雾限制），金色闪烁大圆点，方便search。
+   * 这样玩家能主动朝宝箱走，而不是"找不到"。 */
+  var chestPulse=0.55+0.45*Math.sin(Date.now()/320);
+  Object.keys(this.chests).forEach(function(i){ var ch=self.chests[i];
+    var cx=ch.x*sx, cy=ch.y*sy;
+    mc2.fillStyle='rgba(255,211,92,'+(0.35*chestPulse)+')';
+    mc2.beginPath(); mc2.arc(cx,cy,4.5,0,6.2832); mc2.fill();
+    mc2.fillStyle='#ffd35c';
+    mc2.beginPath(); mc2.arc(cx,cy,2.4,0,6.2832); mc2.fill();
+  });
   mc2.fillStyle='#8fe3ff';
   MAP.npcs.forEach(function(n){ if(!known(self.zoneAt(n.x,n.y).id))return; mc2.fillRect(n.x*sx-1,n.y*sy-1,2.5,2.5); });
   var curQ=(E&&E.curQuest&&E.curQuest())||null;

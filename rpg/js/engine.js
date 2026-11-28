@@ -24,7 +24,7 @@ function newSave(teamIds, grade){
     v:1, grade:grade||'g3',
     team:team, active:0,
     roster:{},   /* 已拥有但未上阵的宠物状态：id -> {id,lv,exp,hp,mp,evo} */
-    bag:{ potion:3, ether:1, antidote:1, candy:0 },
+    bag:{ potion:3, potion2:0, potion3:0, ether:1, ether2:0, antidote:1, candy:0 },
     evoMats:{},  /* 进化素材：mat_fire/mat_water/.../mat_core -> 数量 */
     shards:{},   /* 宠物碎片：petId -> 数量（集齐可召唤） */
     gold:120,
@@ -100,6 +100,11 @@ function migrate(s){
     if (_z) s.explored[_z.id]=1;
   }
   if (!s.roster) s.roster = {};
+  /* v6.5.2 新道具：老档补齐字段（值保持 0，不凭空送高级药水） */
+  if (!s.bag) s.bag = {};
+  ['potion','potion2','potion3','ether','ether2','antidote','candy','revive'].forEach(function(k){
+    if (typeof s.bag[k] !== 'number') s.bag[k] = 0;
+  });
   /* v6.5 新增字段迁移 */
   if (!s.evoMats) s.evoMats = {};
   if (!s.shards) s.shards = {};

@@ -148,11 +148,23 @@ function wire(){
   });
   $('hudParty').addEventListener('click',function(){ if(A)A.sfx('click'); U.show('partyView'); });
   $('btnPartyBack').addEventListener('click',function(){ if(A)A.sfx('click'); U.show('worldStage'); });
-  /* 任务中心：HUD 任务按钮 + 地图上方进度条都可进入 */
-  function openQuestCenter(){ if(A)A.sfx('click'); U.show('questView'); }
-  var hudQuestBtn=$('hudQuest'); if(hudQuestBtn) hudQuestBtn.addEventListener('click',openQuestCenter);
-  var hudQuestBar=$('hudQuestBar'); if(hudQuestBar) hudQuestBar.addEventListener('click',openQuestCenter);
-  var btnQuestBack=$('btnQuestBack'); if(btnQuestBack) btnQuestBack.addEventListener('click',function(){ if(A)A.sfx('click'); U.show('worldStage'); });
+  /* 任务中心：HUD 任务按钮 + 地图上方进度条 + 标题页知识点入口都可进入 */
+  var questFrom='worldStage';
+  function openQuestCenter(from, tab){
+    if(A)A.sfx('click');
+    questFrom=from||'worldStage';
+    U.show('questView');
+    if(tab==='kps'){
+      var kt=document.querySelector('.quest-tab[data-qtab="kps"]'); if(kt) kt.click();
+    }
+  }
+  var hudQuestBtn=$('hudQuest'); if(hudQuestBtn) hudQuestBtn.addEventListener('click',function(){openQuestCenter('worldStage');});
+  var hudQuestBar=$('hudQuestBar'); if(hudQuestBar) hudQuestBar.addEventListener('click',function(){openQuestCenter('worldStage');});
+  var btnKps=$('btnKps'); if(btnKps) btnKps.addEventListener('click',function(){
+    if(!E.hasSave()){ U.toast('请先开始冒险，再查看知识点掌握情况'); return; }
+    E.load(); openQuestCenter('titleView','kps');
+  });
+  var btnQuestBack=$('btnQuestBack'); if(btnQuestBack) btnQuestBack.addEventListener('click',function(){ if(A)A.sfx('click'); U.show(questFrom); });
 
   /* 切换宠物 / 编队 */
   var hudSwitch=$('hudSwitch');

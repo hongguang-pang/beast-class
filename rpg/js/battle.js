@@ -259,7 +259,27 @@ Battle.defend = function(){
 Battle.useItem = function(k){
   if (!E.S.bag[k] || E.S.bag[k]<=0){ log('没有这个道具了'); this.busy=false; return; }
   var pet=E.activePet();
-  if (k==='potion'){ pet.hp=Math.min(E.curMaxHp(pet),pet.hp+50); log('🧪 恢复 50 HP'); if(FX)FX.healText('bMyImg',50); }
+  var it=D.ITEMS[k]||{};
+  /* v6.5.2：按 ITEMS.heal 的百分比恢复（随宠物最大生命/能量成长），
+   * 兼容旧档：没有 heal 字段时回退到固定值。 */
+  if (it.heal){
+    var gotH=0, gotM=0, detail=[];
+    if (it.heal.hp){
+      var mx=E.curMaxHp(pet);
+      gotH=Math.min(mx-pet.hp, Math.round(mx*it.heal.hp));
+      if (gotH<0) gotH=0;
+      pet.hp+=gotH; detail.push('恢复 '+gotH+' HP');
+    }
+    if (it.heal.mp){
+      var mm=E.curMaxMp(pet);
+      gotM=Math.min(mm-pet.mp, Math.round(mm*it.heal.mp));
+      if (gotM<0) gotM=0;
+      pet.mp+=gotM; detail.push('恢复 '+gotM+' MP');
+    }
+    log(it.emoji+' '+it.name+'：'+detail.join('、'));
+    if(FX && (gotH||gotM)) FX.healText('bMyImg', gotH||gotM);
+  }
+  else if (k==='potion'){ pet.hp=Math.min(E.curMaxHp(pet),pet.hp+50); log('🧪 恢复 50 HP'); if(FX)FX.healText('bMyImg',50); }
   else if (k==='ether'){ pet.mp=Math.min(E.curMaxMp(pet),pet.mp+20); log('💎 恢复 20 MP'); if(FX)FX.healText('bMyImg',20); }
   else if (k==='antidote'){ log('🌿 使用了清醒草'); }
   else if (k==='candy'){ E.addExp(pet,60); log('🍬 获得 60 经验'); }

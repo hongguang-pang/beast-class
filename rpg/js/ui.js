@@ -50,7 +50,7 @@ UI.show = function(view){
   } else { W.enabled=false; }
   if (view==='titleView'){ if(window.RPG_AUDIO) window.RPG_AUDIO.playBGM('none'); }
   if (view==='partyView') UI.renderParty();
-  if (view==='questView') UI.renderQuestCenter();
+  if (view==='questView'){ UI.renderQuestCenter(); UI.bindQuestTabs(); }
   if (view==='codexView') UI.renderCodex();
   if (view==='switchView') UI.renderSwitch();
   if (view==='talentsView') UI.renderTalents();
@@ -256,38 +256,44 @@ UI.renderParty = function(){
   }
   /* 支线任务列表 */
   UI.renderSideBox($('sideBox'));
-  /* 剧情关卡链（当前年级全部知识点/单元） */
-  var cb=$('campaignBox');
-  if (cb && window.RPG_CAMPAIGN && E.S.campaign){
-    var C=window.RPG_CAMPAIGN, camp=E.S.campaign;
-    var cov=C.coverage(E.S);
-    var h='<div class="campaign-summary">📚 '+esc((window.GRADES||[]).find(function(g){return g.id===camp.grade;})||{}).name+
-      ' · 覆盖 '+cov.covered+'/'+cov.total+' 知识点（'+cov.pct+'%）· 关卡 '+cov.levelsCleared+'/'+cov.levelsTotal+'</div>'+
-      '<div class="campaign-progress"><i style="width:'+cov.pct+'%"></i></div>'+
-      '<div class="campaign-list">';
-    camp.levels.forEach(function(L,i){
-      var done=L.kps.filter(function(k){return camp.covered[k];}).length;
-      var pct=L.kps.length?Math.round(done/L.kps.length*100):0;
-      var cleared=camp.cleared[L.id];
-      var weakN=L.kps.filter(function(k){return (camp.weak[k]||0)>=2;}).length;
-      var cls='campaign-item'+(i===camp.cur?' cur':'')+(cleared?' cleared':'');
-      h+='<button class="'+cls+'" data-i="'+i+'">'+
-        '<span class="ci-icon">'+window.RPG_CAMPAIGN.subjIcon(L.subj)+'</span>'+
-        '<span class="ci-body"><b>'+esc(L.title)+'</b><small>'+done+'/'+L.kps.length+' 知识点'+(weakN?' · 🎯'+weakN+'薄弱':'')+'</small>'+
-        '<i class="ci-bar"><em style="width:'+pct+'%"></em></i></span>'+
-        '<span class="ci-mark">'+(cleared?'✓':(i===camp.cur?'▶':'·'))+'</span></button>';
+  /* 剧情关卡链（当前年级全部知识点/单元）——任务中心有独立入口，这里保留兼容 */
+  UI.renderCampaignBox($('campaignBox'));
+};
+
+/* 知识点掌握/关卡链渲染（队伍页与任务中心共用） */
+UI.renderCampaignBox = function(cb){
+  if (!cb || !window.RPG_CAMPAIGN || !E.S || !E.S.campaign) return;
+  var C=window.RPG_CAMPAIGN, camp=E.S.campaign;
+  var cov=C.coverage(E.S);
+  var gname=((window.GRADES||[]).find(function(g){return g.id===camp.grade;})||{}).name||'';
+  var h='<div class="campaign-summary">📚 '+esc(gname)+
+    ' · 覆盖 '+cov.covered+'/'+cov.total+' 知识点（'+cov.pct+'%）· 关卡 '+cov.levelsCleared+'/'+cov.levelsTotal+'</div>'+
+    '<div class="campaign-progress"><i style="width:'+cov.pct+'%"></i></div>'+
+    '<div class="kpm-legend"><span class="kpm-done">■ 已掌握</span><span class="kpm-weak">■ 薄弱（需复习）</span><span class="kpm-none">■ 未覆盖</span></div>'+
+    '<div class="campaign-list">';
+  camp.levels.forEach(function(L,i){
+    var done=L.kps.filter(function(k){return camp.covered[k];}).length;
+    var pct=L.kps.length?Math.round(done/L.kps.length*100):0;
+    var cleared=camp.cleared[L.id];
+    var weakN=L.kps.filter(function(k){return (camp.weak[k]||0)>=2;}).length;
+    var cls='campaign-item'+(i===camp.cur?' cur':'')+(cleared?' cleared':'');
+    h+='<button class="'+cls+'" data-i="'+i+'">'+
+      '<span class="ci-icon">'+window.RPG_CAMPAIGN.subjIcon(L.subj)+'</span>'+
+      '<span class="ci-body"><b>'+esc(L.title)+'</b><small>'+done+'/'+L.kps.length+' 知识点'+(weakN?' · 🎯'+weakN+'薄弱':'')+'</small>'+
+      '<i class="ci-bar"><em style="width:'+pct+'%"></em></i></span>'+
+      '<span class="ci-mark">'+(cleared?'✓':(i===camp.cur?'▶':'·'))+'</span></button>';
+  });
+  h+='</div>';
+  cb.innerHTML=h;
+  Array.prototype.forEach.call(cb.querySelectorAll('.campaign-item'),function(b){
+    b.addEventListener('click',function(){
+      var idx=+b.getAttribute('data-i');
+      C.gotoLevel(E.S, idx); E.save();
+      UI.toast('已切换到：'+C.curLevel(E.S).title);
+      UI.renderCampaignBox(document.getElementById('campaignBox'));
+      UI.renderCampaignBox(document.getElementById('campaignBoxQuest'));
     });
-    h+='</div>';
-    cb.innerHTML=h;
-    Array.prototype.forEach.call(cb.querySelectorAll('.campaign-item'),function(b){
-      b.addEventListener('click',function(){
-        var idx=+b.getAttribute('data-i');
-        C.gotoLevel(E.S, idx); E.save();
-        UI.toast('已切换到：'+C.curLevel(E.S).title);
-        UI.renderParty();
-      });
-    });
-  }
+  });
 };
 
 /* v6.5 宠物碎片：集齐按稀有度所需数量即可召唤 */
@@ -398,6 +404,25 @@ UI.renderQuestCenter = function(){
 
   /* 3. 支线委托 */
   UI.renderSideBox($('questSide'));
+  /* 4. 知识点掌握（任务中心独立入口） */
+  UI.renderCampaignBox($('campaignBoxQuest'));
+};
+
+/* 任务中心：任务 / 知识点掌握 两个标签切换 */
+UI.bindQuestTabs = function(){
+  var tabs=document.querySelectorAll('.quest-tab');
+  if (!tabs.length) return;
+  Array.prototype.forEach.call(tabs,function(t){
+    if (t.dataset.bound) return;
+    t.dataset.bound='1';
+    t.addEventListener('click',function(){
+      var which=t.getAttribute('data-qtab');
+      Array.prototype.forEach.call(tabs,function(x){ x.classList.toggle('on', x===t); });
+      var q=document.getElementById('qtabQuest'), k=document.getElementById('qtabKps');
+      if (q) q.classList.toggle('hidden', which!=='quest');
+      if (k){ k.classList.toggle('hidden', which!=='kps'); if(which==='kps') UI.renderCampaignBox($('campaignBoxQuest')); }
+    });
+  });
 };
 
 /* ---------- 属性↔学科 提示条 ---------- */

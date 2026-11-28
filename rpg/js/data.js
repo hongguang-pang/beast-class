@@ -268,12 +268,20 @@ function npcImgFull(n){ return '../images/npc/' + n.img + _sc; }
 
 /* ---------- 道具 ---------- */
 var ITEMS = {
-  potion:  { name:'活力药水', emoji:'🧪', desc:'恢复一只宠物 50 HP', price:40,
-    detail:'战斗中给当前出战宠物恢复 50 点生命（不超过上限）。血条见底前使用最划算；每场战斗胜利后全队还会回复约 20% 生命。' },
+  /* v6.5.2：药水改为「按最大生命/能量百分比」恢复，随宠物成长同步变强，
+   * 解决早期固定 50HP 到后期「加血还不够怪打一下」的问题。分 3 档形成区分。 */
+  potion:  { name:'活力药水', emoji:'🧪', desc:'恢复 35% 最大生命', price:40, heal:{hp:0.35},
+    detail:'给当前出战宠物恢复【35% 最大生命】。按百分比恢复、宠物越强回得越多，前期后期都用得上。每场战斗胜利后全队还会回复约 20% 生命。' },
+  potion2: { name:'强效药水', emoji:'💉', desc:'恢复 70% 最大生命', price:130, heal:{hp:0.70},
+    detail:'恢复【70% 最大生命】，血线见底时的主力补给。精英怪有较高概率掉落，商店也可购买。百分比机制让它后期依然给力。' },
+  potion3: { name:'至尊药水', emoji:'💖', desc:'回满生命 + 20% 能量', price:320, heal:{hp:1, mp:0.20},
+    detail:'一键【回满生命】并额外恢复 20% 能量，越级挑战 Boss 的保命底牌。主要由 Boss 掉落，价格较高，关键时刻再用。' },
   revive:  { name:'还魂草', emoji:'🌸', desc:'复活倒下的宠物并恢复 50% HP', price:120,
     detail:'让一只已倒下（HP 为 0）的宠物重新站起，恢复其 50% 最大生命。战斗中可直接使用、会消耗一个回合（怪物会反击）；队伍里没有倒下的宠物时不会浪费。战后全队也会小幅回血，倒下的伙伴在胜利后会自动苏醒。' },
-  ether:   { name:'能量水晶', emoji:'💎', desc:'恢复一只宠物 20 MP', price:60,
-    detail:'给当前出战宠物恢复 20 点能量，战斗中 MP 见底时救急用。普攻和答题技能命中各回 2 点，战斗胜利后全队回复 25% MP（不超过上限），所以一般不用囤太多。' },
+  ether:   { name:'能量水晶', emoji:'💎', desc:'恢复 40% 最大能量', price:60, heal:{mp:0.40},
+    detail:'给当前出战宠物恢复【40% 最大能量】，按百分比计算、后期也够用。普攻和答题技能命中各回 2 点，战斗胜利后全队回复 25% MP，一般不用囤太多。' },
+  ether2:  { name:'星能水晶', emoji:'🔮', desc:'回满能量', price:180, heal:{mp:1},
+    detail:'一键【回满能量】，技能流打 Boss 的续航道具。精英怪与 Boss 有概率掉落，商店也可购买。' },
   antidote:{ name:'清醒草',   emoji:'🌿', desc:'解除异常状态', price:30,
     detail:'用于解除宠物的异常状态（如眩晕、中毒）。当前版本怪物较少施加异常，可以先备着以防万一。' },
   candy:   { name:'经验糖果', emoji:'🍬', desc:'给一只宠物 +60 经验', price:80,
@@ -287,21 +295,25 @@ var ITEMS = {
  *  - 宠物碎片 / 完整宠物（精英与 Boss 概率更高）
  * rate 为概率(0~1) */
 var DROPS = {
-  common: [   /* 普通怪 */
+  common: [   /* 普通怪：主要掉初级补给 */
     { item:'potion',   rate:0.28, min:1, max:1 },
     { item:'ether',    rate:0.12, min:1, max:1 },
     { item:'antidote', rate:0.10, min:1, max:1 },
     { item:'candy',    rate:0.08, min:1, max:1 }
   ],
-  elite: [    /* 精英怪：补给更慷慨 */
-    { item:'potion',   rate:0.55, min:1, max:2 },
-    { item:'ether',    rate:0.35, min:1, max:1 },
+  elite: [    /* 精英怪：中档药水 + 少量高档 */
+    { item:'potion2',  rate:0.55, min:1, max:2 },
+    { item:'potion',   rate:0.35, min:1, max:2 },
+    { item:'ether2',   rate:0.18, min:1, max:1 },
+    { item:'ether',    rate:0.30, min:1, max:1 },
     { item:'candy',    rate:0.30, min:1, max:1 }
   ],
-  boss: [     /* Boss：必掉糖果+核心，高概率素材 */
+  boss: [     /* Boss：高档药水必掉，保证越级挑战有续航 */
     { item:'candy',    rate:1,    min:2, max:3 },
-    { item:'potion',   rate:1,    min:1, max:2 },
-    { item:'ether',    rate:0.8,  min:1, max:1 }
+    { item:'potion3',  rate:1,    min:1, max:2 },
+    { item:'potion2',  rate:1,    min:1, max:2 },
+    { item:'ether2',   rate:0.8,  min:1, max:1 },
+    { item:'ether',    rate:0.6,  min:1, max:1 }
   ]
 };
 /* 掉落概率参数（按 tier） */

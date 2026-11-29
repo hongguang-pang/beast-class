@@ -251,6 +251,144 @@ function drawVillage(c,T){
   rr(c,bx-T*0.45,by-T*0.58,T*0.7,T*0.06,1,'#fff2c988');
 }
 
+/* ============================================================
+ * v6.9：区域专属「大地标」——每个区域 2~3 个体量足够大的标志物，
+ * 让蘑菇森林 / 沙漠 / 雪山 / 圣殿 / 糖果沼泽 / 机械迷城 / 星海
+ * 一眼就能区分，而不是只换底色。全部程序化绘制、离线可用。
+ * ============================================================ */
+function haystack(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,T=T*(k||1);
+  ellipse(c,x,y+T*0.35,T*0.75,T*0.2,'rgba(0,0,0,.18)');
+  ellipse(c,x,y,T*0.7,T*0.5,'#d9b45f');
+  ellipse(c,x-T*0.18,y-T*0.12,T*0.3,T*0.24,'#efd289');
+  c.strokeStyle='#a8843c'; c.lineWidth=1.2;
+  for(var i=-1;i<=1;i++){ c.beginPath(); c.ellipse(x,y+T*0.08*i,T*0.55,T*0.28,0,0,6.2832); c.stroke(); }
+}
+function windmill(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.62,s*0.75,s*0.18,'rgba(0,0,0,.2)');
+  poly(c,[[x-s*0.45,y+s*0.6],[x-s*0.25,y-s*0.8],[x+s*0.25,y-s*0.8],[x+s*0.45,y+s*0.6]],'#e8d8ad','#0005',1.4);
+  poly(c,[[x-s*0.45,y+s*0.6],[x-s*0.25,y-s*0.8],[x,y-s*0.8],[x,y+s*0.6]],'#fff6dd99');
+  rr(c,x-s*0.13,y+s*0.12,s*0.26,s*0.5,2,'#8a5a34');
+  c.save(); c.translate(x-s*0.04,y-s*0.5);
+  for(var i=0;i<4;i++){ c.rotate(Math.PI/2);
+    poly(c,[[0,0],[s*0.16,-s*0.14],[s*0.2,-s*1.15],[0,-s*1.28],[-s*0.14,-s*0.55]],'#f3ead2','#8a6542',1.2);
+  }
+  ellipse(c,0,0,s*0.14,s*0.14,'#8a6542'); c.restore();
+}
+function giantMushroom(c,gx,gy,T,cap,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.45,s*0.95,s*0.2,'rgba(0,0,0,.2)');
+  rr(c,x-s*0.24,y-s*0.55,s*0.48,s*1.05,s*0.16,'#f3ead2');
+  rr(c,x-s*0.18,y-s*0.5,s*0.12,s*0.9,3,'#ffffff55');
+  ellipse(c,x,y-s*0.62,s*1.0,s*0.52,cap);
+  ellipse(c,x,y-s*0.72,s*0.78,s*0.34,'#ffffff33');
+  var spots=[[-.5,-.78,.16],[.34,-.86,.2],[.05,-.55,.12],[-.72,-.5,.1]];
+  spots.forEach(function(p){ ellipse(c,x+p[0]*s,y+p[1]*s,p[2]*s,p[2]*s*0.8,'#fff6dd'); });
+}
+function pyramid(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.62,s*1.6,s*0.22,'rgba(0,0,0,.18)');
+  poly(c,[[x-s*1.5,y+s*0.6],[x,y-s*1.4],[x+s*1.5,y+s*0.6]],'#d9b45f','#0004',1.4);
+  poly(c,[[x,y-s*1.4],[x+s*1.5,y+s*0.6],[x,y+s*0.6]],'#b8904a');
+  c.strokeStyle='#0003'; c.lineWidth=1;
+  for(var k=1;k<=3;k++){ var yy=y+s*(0.6-k*0.5), ww=s*1.5*(1-k*0.333);
+    c.beginPath(); c.moveTo(x-ww,yy); c.lineTo(x+ww,yy); c.stroke(); }
+  poly(c,[[x,y-s*1.4],[x+s*0.42,y-s*0.72],[x-s*0.42,y-s*0.72]],'#fff2c9');
+}
+function snowPeak(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.62,s*1.5,s*0.2,'rgba(0,0,0,.16)');
+  poly(c,[[x-s*1.4,y+s*0.6],[x-s*0.5,y-s*1.35],[x,y-s*0.85],[x+s*0.55,y-s*1.6],[x+s*1.45,y+s*0.6]],'#7b849b','#0004',1.3);
+  poly(c,[[x-s*0.5,y-s*1.35],[x,y-s*0.85],[x-s*0.1,y-s*0.55],[x-s*0.85,y-s*0.62]],'#f2f7ff');
+  poly(c,[[x+s*0.55,y-s*1.6],[x+s*1.1,y-s*0.78],[x+s*0.5,y-s*0.85],[x+s*0.2,y-s*1.1]],'#f2f7ff');
+  poly(c,[[x+s*0.55,y-s*1.6],[x+s*1.45,y+s*0.6],[x+s*0.2,y+s*0.6]],'#00000018');
+}
+function temple(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.75,s*2.0,s*0.22,'rgba(0,0,0,.2)');
+  rr(c,x-s*1.8,y+s*0.35,s*3.6,s*0.42,3,'#c9b6e0');
+  rr(c,x-s*1.6,y+s*0.2,s*3.2,s*0.2,2,'#e3d6f5');
+  for(var i=0;i<4;i++){ var cx=x-s*1.3+i*s*0.87;
+    rr(c,cx-s*0.16,y-s*0.9,s*0.32,s*1.25,3,'#d9c8ef');
+    rr(c,cx-s*0.1,y-s*0.88,s*0.06,s*1.18,2,'#fff6dd'); }
+  poly(c,[[x-s*1.7,y-s*0.9],[x,y-s*1.75],[x+s*1.7,y-s*0.9]],'#7d5fba','#0004',1.4);
+  poly(c,[[x,y-s*1.75],[x+s*1.7,y-s*0.9],[x,y-s*0.9]],'#00000022');
+  glowDot(c,x,y-s*0.4,'#e0c8ff');
+  c.fillStyle='#ffe9a0'; c.font='900 '+Math.round(s*0.5)+'px serif'; c.textAlign='center';
+  c.fillText('★',x,y-s*0.28);
+}
+function lollipop(c,gx,gy,T,col,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.5,s*0.6,s*0.16,'rgba(0,0,0,.18)');
+  c.strokeStyle='#fff6dd'; c.lineWidth=s*0.16; c.lineCap='round';
+  c.beginPath(); c.moveTo(x,y+s*0.48); c.lineTo(x,y-s*0.35); c.stroke();
+  c.strokeStyle='#ff9ed8'; c.lineWidth=s*0.05;
+  c.beginPath(); c.moveTo(x,y+s*0.4); c.lineTo(x,y-s*0.3); c.stroke();
+  ellipse(c,x,y-s*0.75,s*0.68,s*0.68,col);
+  c.save(); c.translate(x,y-s*0.75); c.rotate(0.5);
+  c.strokeStyle='#ffffff99'; c.lineWidth=s*0.08;
+  c.beginPath(); c.arc(0,0,s*0.42,-2.4,1.2); c.stroke(); c.restore();
+  ellipse(c,x-s*0.2,y-s*0.95,s*0.16,s*0.1,'#ffffffaa');
+}
+function gear(c,gx,gy,T,col,k){
+  var x=gx*T+T/2,y=gy*T+T/2,r=T*(k||1)*1.05;
+  ellipse(c,x,y+r*0.95,r*1.1,r*0.2,'rgba(0,0,0,.22)');
+  c.save(); c.translate(x,y);
+  for(var i=0;i<10;i++){ c.rotate(Math.PI/5);
+    rr(c,-r*0.16,-r*1.22,r*0.32,r*0.36,2,col); }
+  c.beginPath(); c.arc(0,0,r,0,6.2832); c.fillStyle=col; c.fill();
+  c.beginPath(); c.arc(0,0,r*0.72,0,6.2832); c.fillStyle='#ffffff22'; c.fill();
+  c.beginPath(); c.arc(0,0,r*0.34,0,6.2832); c.fillStyle='#1a2338'; c.fill();
+  c.strokeStyle='#a9e5ff88'; c.lineWidth=2; c.beginPath(); c.arc(0,0,r*0.86,0,6.2832); c.stroke();
+  c.restore();
+}
+function observatory(c,gx,gy,T,k){
+  var x=gx*T+T/2,y=gy*T+T/2,s=T*(k||1);
+  ellipse(c,x,y+s*0.6,s*1.7,s*0.2,'rgba(0,0,0,.2)');
+  rr(c,x-s*1.2,y-s*0.15,s*2.4,s*0.85,4,'#4a4a8c');
+  rr(c,x-s*1.05,y+s*0.05,s*0.14,s*0.5,2,'#ffffff33');
+  c.beginPath(); c.arc(x,y-s*0.15,s*1.2,Math.PI,0); c.closePath();
+  c.fillStyle='#6f6fc4'; c.fill(); c.strokeStyle='#c8c0ff'; c.lineWidth=1.6; c.stroke();
+  poly(c,[[x-s*0.28,y-s*1.3],[x+s*0.1,y-s*1.42],[x+s*0.42,y+s*0.1],[x+s*0.06,y+s*0.1]],'#2f2f5a','#c8c0ff',1.4);
+  glowDot(c,x+s*0.1,y-s*1.3,'#ffe9a0');
+  c.strokeStyle='#c8c0ff77'; c.lineWidth=1;
+  c.beginPath(); c.arc(x,y-s*0.15,s*1.55,Math.PI*1.05,Math.PI*1.85); c.stroke();
+}
+function drawLandmarks(c,T){
+  /* 地标统一放大 1.8 倍：在 13×20 格的手机视口里占 30%~50%，一眼可辨 */
+  // 0 新手草原：风车 + 草垛
+  windmill(c,9,38,T,1.8); haystack(c,15,33,T,1.8); haystack(c,31,45,T,1.8);
+  // 1 蘑菇森林：三座巨型蘑菇
+  giantMushroom(c,13,24,T,'#d9606a',1.8); giantMushroom(c,28,23,T,'#e8a24a',1.8); giantMushroom(c,36,27,T,'#b96ad9',1.8);
+  // 2 玩具谷/沙漠：两座金字塔 + 积木
+  pyramid(c,59,19,T,1.8); pyramid(c,47,25,T,1.5);
+  [[42,25,'#ff6b6b'],[45,27,'#4fbf6a'],[62,26,'#ffd34d']].forEach(function(b){
+    rr(c,b[0]*T+T*0.18,b[1]*T+T*0.2,T*0.64,T*0.64,4,b[2]);
+    c.strokeStyle='#0003'; c.lineWidth=1; c.strokeRect(b[0]*T+T*0.18,b[1]*T+T*0.2,T*0.64,T*0.64);
+  });
+  // 3 风暴高地：两座雪山
+  snowPeak(c,27,10,T,1.8); snowPeak(c,46,17,T,1.5);
+  // 4 知识圣殿：列柱神殿 + 巨型符文环
+  temple(c,54,4,T,1.8);
+  c.strokeStyle='#e0c8ff55'; c.lineWidth=2;
+  c.beginPath(); c.arc(54*T+T/2,5*T+T/2,T*3.4,0,6.2832); c.stroke();
+  // 5 糖果沼泽：棒棒糖树 + 糖浆池
+  lollipop(c,26,51,T,'#ff9ed8',1.8); lollipop(c,52,53,T,'#ffe08a',1.8); lollipop(c,60,50,T,'#a9e5ff',1.8);
+  ellipse(c,40*T+T/2,52*T+T/2,T*2.2,T*0.9,'#c26ba066');
+  ellipse(c,40*T+T/2,52*T+T/2,T*1.7,T*0.6,'#ffb3d966');
+  // 6 机械迷城：巨型齿轮 + 机械塔
+  gear(c,75,25,T,'#5a7fa8',1.8); gear(c,70,42,T,'#6b8fb5',1.5);
+  rr(c,76*T+T*0.2,34*T,T*0.9,T*4,4,'#3f4d6b');
+  for(var gy=34;gy<38;gy++) glowDot(c,76*T+T/2+T*0.45,gy*T+T*0.5,'#a9e5ff');
+  // 7 星海观测台：天文台 + 星门
+  observatory(c,10,4,T,1.8);
+  c.strokeStyle='#ffe9a088'; c.lineWidth=3;
+  c.beginPath(); c.arc(33*T+T/2,5*T+T/2,T*2.4,0,6.2832); c.stroke();
+  c.strokeStyle='#d0c8ff55'; c.lineWidth=1.5;
+  c.beginPath(); c.arc(33*T+T/2,5*T+T/2,T*1.8,0,6.2832); c.stroke();
+  glowDot(c,33*T+T/2,5*T+T/2,'#ffe9a0');
+}
 /* 区域名大字（半透明，铺在地形上做地标） */
 function drawZoneTitles(c,T){
   var titles=[
@@ -258,13 +396,16 @@ function drawZoneTitles(c,T){
     {t:'蘑 菇 森 林',x:15,y:22,z:1},
     {t:'玩 具 谷',x:44,y:19,z:2},
     {t:'风 暴 高 地',x:24,y:8,z:3},
-    {t:'知 识 圣 殿',x:43,y:2,z:4}
+    {t:'知 识 圣 殿',x:43,y:2,z:4},
+    {t:'糖 果 沼 泽',x:34,y:53,z:5},
+    {t:'机 械 迷 城',x:69,y:38,z:6},
+    {t:'星 海 观 测 台',x:26,y:7,z:7}
   ];
   titles.forEach(function(o){
     c.save();
-    c.globalAlpha=0.16; c.font='900 '+T*1.7+'px "PingFang SC",sans-serif';
+    c.globalAlpha=0.2; c.font='900 '+T*1.7+'px "PingFang SC",sans-serif';
     c.textAlign='center'; c.textBaseline='middle'; c.fillStyle='#fff';
-    c.shadowColor='#000'; c.shadowBlur=T*0.5;
+    c.shadowColor='#000'; c.shadowBlur=T*0.6;
     c.fillText(o.t,o.x*T+T/2,o.y*T+T/2);
     c.restore();
   });
@@ -351,6 +492,8 @@ A.build = function(obstacles){
     if(isTree) drawTree(c,gx*T2+T2/2,gy*T2+T2/2,T2,z.id,PAL[z.id]);
     else drawRock(c,gx*T2+T2/2,gy*T2+T2/2,T2,z.id);
   });
+  // 5.5) v6.9 区域专属大地标（让每个区域一眼可辨）
+  drawLandmarks(c,T);
   // 6) 区域名大字
   drawZoneTitles(c,T);
 

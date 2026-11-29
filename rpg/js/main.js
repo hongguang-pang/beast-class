@@ -60,18 +60,26 @@ function wire(){
     if(!best) team.forEach(function(p){ if(p.lv>best) best=p.lv; });
     if(best && lv>best+4){
       var suggest=Math.min(lv, best+6);
-      var where=lv>=17?'风暴高地或知识圣殿':'新手草原';
       UI.dialog('⚠️ 强敌预警 · '+mon.name+' Lv'+lv,
         '<b>'+mon.name+'</b> 是 <b>Lv'+lv+'</b>，而你最强的宠物才 <b>Lv'+best+'</b>。<br>'+
         '等级差太多，硬拼很容易全队倒下。<br><br>'+
-        '💡 建议：先回<b>'+where+'</b>练级，把宠物升到 <b>Lv'+suggest+'</b> 左右再来；<br>'+
-        '战斗时带属性<b>克制</b>它的宠物上场，答对对应学科题还能打出暴击。',
-        function(){ UI.show('worldStage'); },
+        '💡 建议：先把宠物升到 <b>Lv'+suggest+'</b> 左右再来；<br>'+
+        '战斗时带属性<b>克制</b>它的宠物上场，答对对应学科题还能打出暴击。<br>'+
+        '<span style="opacity:.75">点「传送去练级」会送你回低等级安全区，并给你 12 秒脱战保护。</span>',
+        function(){
+          /* v6.9：先去练级 = 安全撤退。按宠物等级传送到合适练级区 + 12 秒脱战保护，
+           * 不再原地反复被同一/相邻怪物拦截（玩家反馈「只能战斗」）。 */
+          var info = W.retreatToSafeZone ? W.retreatToSafeZone(best) : null;
+          UI.show('worldStage');
+          if(info && info.zone && U.toast){
+            U.toast('🏃 已送你到「'+info.zone.name+'」安全区，先在附近练级吧');
+          }
+        },
         [{ label:'⚔️ 仍然挑战', alt:true, fn:function(){
           var ov=document.getElementById('dlgOverlay'); if(ov) ov.classList.add('hidden');
           startFn();
         }}],
-        '🏃 先去练级');
+        '🏃 传送去练级');
       return;
     }
     startFn();

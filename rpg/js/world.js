@@ -411,6 +411,40 @@ World.markMobDefeated = function(){
   this.combatGraceUntil = now + 3000;
 };
 
+/* v6.9 安全撤退：越级挑战劝退后，把玩家送到与当前宠物等级匹配的练级区，
+ * 并给 12 秒脱战保护，避免「点先去练级 → 原地又被两只怪反复拦截、只能战斗」。 */
+World.retreatToSafeZone = function(bestLv){
+  var MAP=D.MAP_CFG;
+  var zi = bestLv<=6 ? 0 : bestLv<=14 ? 1 : bestLv<=22 ? 2 : bestLv<=30 ? 3 : 4;
+  var z = MAP.zones[zi];
+  var self=this, cands=[];
+  for(var y=z.y0+2;y<z.y1-2;y++) for(var x=z.x0+2;x<z.x1-2;x++){
+    if(this.blocked(x,y)) continue;
+    var tooClose=false;
+    for(var i=0;i<this.mobs.length;i++){
+      var m=this.mobs[i];
+      if(Math.abs(m.x-x)<=3 && Math.abs(m.y-y)<=3){ tooClose=true; break; }
+    }
+    if(tooClose) continue;
+    if(MAP.bosses.some(function(b){ return Math.abs(b.x-x)<=3 && Math.abs(b.y-y)<=3; })) continue;
+    cands.push([x,y]);
+  }
+  if(!cands.length){ zi=0; z=MAP.zones[0]; cands=[[MAP.spawn.x,MAP.spawn.y]]; }
+  /* 优先选区域中心附近，避免落在边缘又走进下一区的高等级怪 */
+  var cx=(z.x0+z.x1)/2, cy=(z.y0+z.y1)/2;
+  cands.sort(function(a,b){
+    return (Math.abs(a[0]-cx)+Math.abs(a[1]-cy)) - (Math.abs(b[0]-cx)+Math.abs(b[1]-cy));
+  });
+  var p=cands[0];
+  this.px=p[0]; this.py=p[1]; this.vx=0; this.vy=0;
+  this.pendingMob=null; this.joy.x=0; this.joy.y=0;
+  this.combatGraceUntil=Date.now()+12000;
+  this.updateCam();
+  if(E.S){ E.S.explored=E.S.explored||{}; E.S.explored[zi]=1; }
+  this.savePos();
+  return { zone:z, x:p[0], y:p[1] };
+};
+
 /* ---------- 渲染 ---------- */
 World.draw = function(){
   /* v6.2.1 自愈：画布像素尺寸异常（0 或与视口*dpr 不符）时重算，

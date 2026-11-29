@@ -24,11 +24,16 @@ button{font-family:inherit;cursor:pointer;border:none;outline:none;}
 .title-inner{position:relative;text-align:center;padding:38px 22px 40px;}
 .title-badge{display:inline-block;padding:5px 14px;border-radius:20px;background:rgba(255,211,92,.14);
   border:1px solid rgba(255,211,92,.4);color:#ffd35c;font-size:11px;letter-spacing:1px;}
-.title-logo{margin:14px 0 2px;font-size:46px;letter-spacing:8px;font-weight:900;
-  background:linear-gradient(180deg,#fff6d0,#ffcf5c);-webkit-background-clip:text;background-clip:text;color:transparent;
-  text-shadow:0 6px 30px rgba(255,190,60,.35);}
-.title-sub{color:#b9a7d8;font-size:13px;letter-spacing:3px;}
-.title-desc{color:#cfc6e8;font-size:12.5px;line-height:1.7;margin:16px auto;max-width:360px;}
+/* v6.9：封面标题改为高对比实色 + 深色底板，兼容不支持 background-clip:text 的 WebView，
+ * 避免「游戏名看不清」。金色字 + 深色描边在任何浏览器下都清晰可读。 */
+.title-logo{margin:14px 0 4px;font-size:48px;letter-spacing:8px;font-weight:900;
+  display:inline-block;padding:4px 18px 8px;border-radius:18px;
+  background:rgba(10,6,22,.62);border:1px solid rgba(255,211,92,.38);
+  color:#ffe27a;-webkit-text-fill-color:#ffe27a;
+  -webkit-text-stroke:1px #6b4a00;
+  text-shadow:0 2px 0 #5a3b00,0 5px 20px rgba(0,0,0,.9),0 0 24px rgba(255,190,60,.35);}
+.title-sub{color:#efe4ff;font-size:14px;letter-spacing:3px;text-shadow:0 2px 8px #000;}
+.title-desc{color:#e2d8f7;font-size:12.5px;line-height:1.7;margin:16px auto;max-width:360px;}
 .title-start{margin-top:16px;}
 .grade-sel{display:inline-flex;align-items:center;gap:8px;color:#cfc6e8;font-size:13px;margin-bottom:12px;}
 .grade-sel select{padding:6px 12px;border-radius:10px;background:#2a1e4a;color:#fff;border:1px solid #5a4a8a;font-size:14px;}

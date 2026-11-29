@@ -212,30 +212,31 @@ var MONSTERS = [
   { key:'e14', name:'暗影蝠',     file:'e14-shadow-bat.png',   elem:'dark',  base:{hp:88, atk:24,def:9, spd:18}, exp:36, gold:23, zone:3 },
   { key:'e15', name:'星光精灵',   file:'e15-star-sprite.png',  elem:'light', base:{hp:96, atk:22,def:11,spd:15}, exp:34, gold:22, zone:2 },
   { key:'e16', name:'晶岩兽',     file:'e16-crystal-golem.png',elem:'light', base:{hp:126,atk:23,def:19,spd:7},  exp:42, gold:27, zone:3 },
-  { key:'e17', name:'火花史莱姆', file:'e17-pd00.png', elem:'fire', base:{hp:82,atk:16,def:10,spd:11}, exp:22, gold:15, zone:0 },
-  { key:'e18', name:'泡沫水獭', file:'e18-pd01.png', elem:'water', base:{hp:86,atk:17,def:10,spd:11}, exp:22, gold:15, zone:0 },
-  { key:'e19', name:'嘟嘟水豚', file:'e19-pd02.png', elem:'wood', base:{hp:90,atk:18,def:11,spd:11}, exp:22, gold:15, zone:0 },
-  { key:'e20', name:'电光鼠', file:'e20-pd03.png', elem:'light', base:{hp:94,atk:19,def:11,spd:11}, exp:22, gold:15, zone:0 },
-  { key:'e21', name:'团子兽', file:'e21-pd04.png', elem:'dark', base:{hp:104,atk:22,def:14,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e22', name:'奶盖兽', file:'e22-pd05.png', elem:'fire', base:{hp:108,atk:23,def:14,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e23', name:'森林巨鼠', file:'e23-pd06.png', elem:'water', base:{hp:112,atk:24,def:15,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e24', name:'侦探小狐', file:'e24-pd07.png', elem:'wood', base:{hp:116,atk:25,def:15,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e25', name:'音符精灵', file:'e25-pd08.png', elem:'light', base:{hp:104,atk:22,def:14,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e26', name:'企鹅爵士', file:'e26-pd09.png', elem:'dark', base:{hp:108,atk:23,def:14,spd:14}, exp:34, gold:23, zone:1 },
-  { key:'e27', name:'旺财犬', file:'e27-pd10.png', elem:'fire', base:{hp:136,atk:29,def:19,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e28', name:'果冻蛙', file:'e28-pd11.png', elem:'water', base:{hp:140,atk:30,def:19,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e29', name:'弯月狐', file:'e29-pd12.png', elem:'wood', base:{hp:128,atk:27,def:18,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e30', name:'蓝晶小龙', file:'e30-pd13.png', elem:'light', base:{hp:132,atk:28,def:18,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e31', name:'故障猫', file:'e31-pd14.png', elem:'dark', base:{hp:136,atk:29,def:19,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e32', name:'包子精', file:'e32-pd15.png', elem:'fire', base:{hp:140,atk:30,def:19,spd:12}, exp:46, gold:31, zone:2 },
-  { key:'e33', name:'绒毛球', file:'e33-pd16.png', elem:'water', base:{hp:152,atk:33,def:22,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e34', name:'呆头鸟', file:'e34-pd17.png', elem:'wood', base:{hp:156,atk:34,def:22,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e35', name:'墨汁球', file:'e35-pd18.png', elem:'light', base:{hp:160,atk:35,def:23,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e36', name:'蛙蛙崽', file:'e36-pd19.png', elem:'dark', base:{hp:164,atk:36,def:23,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e37', name:'饼干兽', file:'e37-pd20.png', elem:'fire', base:{hp:152,atk:33,def:22,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e38', name:'蓝鳍鲨', file:'e38-pd21.png', elem:'water', base:{hp:156,atk:34,def:22,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e39', name:'锦羽鸟', file:'e39-pd22.png', elem:'wood', base:{hp:160,atk:35,def:23,spd:16}, exp:60, gold:42, zone:3 },
-  { key:'e40', name:'银月byte', file:'e40-pd23.png', elem:'light', base:{hp:164,atk:36,def:23,spd:16}, exp:60, gold:42, zone:3 },
+  /* v6.9：e17~e40 名称/属性按实际图像逐一校正（此前名称与形象不符） */
+  { key:'e17', name:'紫晶史莱姆', file:'e17-pd00.png', elem:'dark',  base:{hp:82,atk:16,def:10,spd:11}, exp:22, gold:15, zone:0 },
+  { key:'e18', name:'紫电蝠魔',   file:'e18-pd01.png', elem:'dark',  base:{hp:86,atk:17,def:10,spd:11}, exp:22, gold:15, zone:0 },
+  { key:'e19', name:'褐须章鱼',   file:'e19-pd02.png', elem:'water', base:{hp:90,atk:18,def:11,spd:11}, exp:22, gold:15, zone:0 },
+  { key:'e20', name:'雷光狼',     file:'e20-pd03.png', elem:'light', base:{hp:94,atk:19,def:11,spd:11}, exp:22, gold:15, zone:0 },
+  { key:'e21', name:'赤焰蟹',     file:'e21-pd04.png', elem:'fire',  base:{hp:104,atk:22,def:14,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e22', name:'青鳞字蛇',   file:'e22-pd05.png', elem:'wood',  base:{hp:108,atk:23,def:14,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e23', name:'绿液机兵',   file:'e23-pd06.png', elem:'wood',  base:{hp:112,atk:24,def:15,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e24', name:'粉红水母',   file:'e24-pd07.png', elem:'water', base:{hp:116,atk:25,def:15,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e25', name:'灰网蛛',     file:'e25-pd08.png', elem:'dark',  base:{hp:104,atk:22,def:14,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e26', name:'白雾游魂',   file:'e26-pd09.png', elem:'dark',  base:{hp:108,atk:23,def:14,spd:14}, exp:34, gold:23, zone:1 },
+  { key:'e27', name:'金焰狐',     file:'e27-pd10.png', elem:'fire',  base:{hp:136,atk:29,def:19,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e28', name:'蓝刺兽',     file:'e28-pd11.png', elem:'water', base:{hp:140,atk:30,def:19,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e29', name:'奶黄团',     file:'e29-pd12.png', elem:'light', base:{hp:128,atk:27,def:18,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e30', name:'蓝翼蝠',     file:'e30-pd13.png', elem:'water', base:{hp:132,atk:28,def:18,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e31', name:'金星精灵',   file:'e31-pd14.png', elem:'light', base:{hp:136,atk:29,def:19,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e32', name:'书呆黑猫',   file:'e32-pd15.png', elem:'dark',  base:{hp:140,atk:30,def:19,spd:12}, exp:46, gold:31, zone:2 },
+  { key:'e33', name:'黄金史莱姆', file:'e33-pd16.png', elem:'light', base:{hp:152,atk:33,def:22,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e34', name:'金鳞雷龙',   file:'e34-pd17.png', elem:'light', base:{hp:156,atk:34,def:22,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e35', name:'墨绿魔龙',   file:'e35-pd18.png', elem:'wood',  base:{hp:160,atk:35,def:23,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e36', name:'灰嚎狼',     file:'e36-pd19.png', elem:'dark',  base:{hp:164,atk:36,def:23,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e37', name:'翠绿蛇',     file:'e37-pd20.png', elem:'wood',  base:{hp:152,atk:33,def:22,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e38', name:'蓝鳞字蛇',   file:'e38-pd21.png', elem:'water', base:{hp:156,atk:34,def:22,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e39', name:'暗影机兵',   file:'e39-pd22.png', elem:'dark',  base:{hp:160,atk:35,def:23,spd:16}, exp:60, gold:42, zone:3 },
+  { key:'e40', name:'碧绿水母',   file:'e40-pd23.png', elem:'water', base:{hp:164,atk:36,def:23,spd:16}, exp:60, gold:42, zone:3 },
 ];
 /* Boss */
 var BOSSES = [
@@ -245,10 +246,10 @@ var BOSSES = [
   { key:'b04', name:'熔岩巨兽', file:'b04-lava-beast.png',    elem:'fire',  base:{hp:380,atk:44,def:26,spd:14}, exp:260, gold:320, quest:'q_boss4' },
   { key:'b05', name:'冰霜女王', file:'b05-frost-queen.png',   elem:'water', base:{hp:420,atk:46,def:28,spd:20}, exp:320, gold:400, quest:'q_boss5' },
   { key:'b06', name:'知识魔王', file:'b06-knowledge-lord.png',elem:'dark',  base:{hp:520,atk:52,def:32,spd:22}, exp:500, gold:666, quest:'q_boss6' },
-  /* v6.6 新增 3 位 Boss（复用现有怪物形象作"进化霸主"，无需新增素材） */
-  { key:'b07', name:'糖果沼泽巨蟾', file:'e12-moss-golem.png',   elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
-  { key:'b08', name:'机械迷城守望者',file:'e16-crystal-golem.png',elem:'light', base:{hp:700,atk:64,def:40,spd:24}, exp:780, gold:980, quest:'q_boss8' },
-  { key:'b09', name:'星海观测者',   file:'e15-star-sprite.png',  elem:'dark',  base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' }
+  /* v6.6 新增 3 位 Boss；v6.9 换成与名称匹配、且与普通怪不重复的专属形象 */
+  { key:'b07', name:'糖浆史莱姆王', file:'e33-pd16.png', elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
+  { key:'b08', name:'迷城机械守望者',file:'e39-pd22.png', elem:'dark',  base:{hp:700,atk:64,def:40,spd:24}, exp:780, gold:980, quest:'q_boss8' },
+  { key:'b09', name:'星海雷龙',     file:'e34-pd17.png', elem:'light', base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' }
 ];
 /* 国内节点子资源请求需携带 sharecode：从当前页 URL 提取并追加到图片路径，
  * GitHub Pages 等无 sharecode 的环境 getSharecode 返回空串，行为不变。 */
@@ -360,9 +361,9 @@ var QUESTS = [
   { id:'q_boss5', title:'冰霜女王', desc:'挑战冰封之地的女王', hint:'到地图最上方的「知识圣殿」附近找冰霜女王（约 Lv33）。她是 💧水属性，带 🌿木属性宠物（木克水）克制。建议 Lv34 以上。', type:'boss', boss:'b05', need:1, reward:{gold:650, exp:450}, npc:'村长' },
   { id:'q_boss6', title:'终章 · 知识魔王', desc:'击败知识魔王，守护知识大陆', hint:'最终 Boss 在「知识圣殿」深处（约 Lv41）。知识魔王是 🌑暗属性，带 ✨光属性宠物（光克暗），先点满天赋、备足药水再战。建议 Lv42 以上。', type:'boss', boss:'b06', need:1, reward:{gold:1000, exp:800}, npc:'村长' },
   /* v6.6 追加挑战：击败魔王后开启的隐藏区域守护者 */
-  { id:'q_boss7', title:'隐藏关 · 糖果沼泽巨蟾', desc:'深入糖果沼泽，击败盘踞的巨蟾', hint:'地图最下方的「糖果沼泽」（Lv29 左右）藏着一只 💧水属性巨蟾。带 🌿木属性宠物（木克水）克制它。沼泽向导可以指路。', type:'boss', boss:'b07', need:1, reward:{gold:1200, exp:900}, npc:'沼泽向导' },
-  { id:'q_boss8', title:'隐藏关 · 机械迷城守望者', desc:'进入机械迷城，击败远古守望者', hint:'地图最右侧「机械迷城」（Lv33 左右）的守望者是 ✨光属性，带 🌑暗属性宠物（暗克光）更易获胜。', type:'boss', boss:'b08', need:1, reward:{gold:1500, exp:1100}, npc:'探险家' },
-  { id:'q_boss9', title:'真·终章 · 星海观测者', desc:'登上星海观测台，挑战 ultimate 守护者', hint:'地图左上角「星海观测台」（Lv37 左右）藏着终极守护者 🌑暗属性。带 ✨光属性宠物、备足至尊药水，点满天赋再来。星象师知晓它的秘密。', type:'boss', boss:'b09', need:1, reward:{gold:2000, exp:1500}, npc:'星象师' }
+  { id:'q_boss7', title:'隐藏关 · 糖浆史莱姆王', desc:'深入糖果沼泽，击败黏住道路的糖浆之王', hint:'地图最下方的「糖果沼泽」（Lv29 左右）藏着一只 💧水属性糖浆史莱姆王。带 🌿木属性宠物（木克水）克制它。沼泽向导可以指路。', type:'boss', boss:'b07', need:1, reward:{gold:1200, exp:900}, npc:'沼泽向导' },
+  { id:'q_boss8', title:'隐藏关 · 迷城机械守望者', desc:'进入机械迷城，击败远古机械守望者', hint:'地图最右侧「机械迷城」（Lv33 左右）的守望者是 🌑暗属性，带 ✨光属性宠物（光克暗）更易获胜。', type:'boss', boss:'b08', need:1, reward:{gold:1500, exp:1100}, npc:'探险家' },
+  { id:'q_boss9', title:'真·终章 · 星海雷龙', desc:'登上星海观测台，挑战 ultimate 守护者', hint:'地图左上角「星海观测台」（Lv37 左右）藏着终极守护者 ✨光属性雷龙。带 🌑暗属性宠物（暗克光）、备足至尊药水，点满天赋再来。星象师知晓它的秘密。', type:'boss', boss:'b09', need:1, reward:{gold:2000, exp:1500}, npc:'星象师' }
 ];
 
 /* ---------- 地图配置 ---------- */

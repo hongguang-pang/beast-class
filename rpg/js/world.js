@@ -29,10 +29,18 @@ var World = {
   lastDir:'down',
   imgCache:{},            // 图片缓存：路径 -> Image
   mobs:[],                // 地图上可见的野生怪物 [{key,x,y,img,phase}]
-  mobRespawn:{}           // 怪物击杀后重生计时 key->时间戳
+  mobRespawn:{},          // 怪物击杀后重生计时 key->时间戳
+  combatGraceUntil:0      // v6.7 脱战保护：战后一段时间（毫秒时间戳）内不再触发任何遇敌
 };
 
 function key(x,y){ return x+','+y; }
+
+/* 区域是否已探索（迷雾未探索区域不遇敌、不显示怪物）。v6.7 提取为共用方法。 */
+World.zoneKnown = function(id){
+  if (!E.S || !E.S.explored) return true;
+  var cur=this.zoneAt(Math.round(this.px),Math.round(this.py));
+  return !!E.S.explored[id] || (cur&&cur.id===id);
+};
 
 World.init = function(canvas){
   this.canvas = canvas; this.ctx = canvas.getContext('2d');
@@ -70,21 +78,36 @@ World.preloadImages = function(){
   MAP.npcs.forEach(function(n){ load(D.npcImg(n)); });
   D.MONSTERS.concat(D.BOSSES).forEach(function(m){ load(D.monsterImg(m)); });
 };
-/* 在地图上按区域生成可见怪物（固定点位，确定性） */
+/* 在地图上按区域生成可见怪物（固定点位，确定性）
+ * v6.7：怪物密度下调（每区 3 只）+ 最小间距 5 格，避免扎堆导致「卡在两怪中间反复战斗」。
+ * 同时更严格避开村庄安全区与 NPC/Boss 站位。 */
 World.buildMobs = function(){
   this.mobs=[];
   var self=this;
   function h(x,y,s){ var n=Math.sin(x*127.1+y*311.7+(s||0)*74.7)*43758.5453; return n-Math.floor(n); }
+  function farFromOthers(x,y){
+    return self.mobs.every(function(m){ return Math.abs(m.x-x)+Math.abs(m.y-y)>=5; });
+  }
+  function nearSpecial(x,y){
+    if (Math.abs(x-20)<=8 && y>=34) return true;                   // 村庄安全区
+    if (MAP.npcs.some(function(n){return Math.abs(n.x-x)<=2&&Math.abs(n.y-y)<=2;})) return true;
+    if (MAP.bosses.some(function(b){return Math.abs(b.x-x)<=2&&Math.abs(b.y-y)<=2;})) return true;
+    return false;
+  }
   MAP.zones.forEach(function(z){
     if (!z.monsters.length) return;
-    var count = z.id<=1 ? 5 : 6;
-    for(var i=0;i<count;i++){
+    var count = 3;  // v6.7：由 5~6 下调为 3，全图约 24 只，密度更合理
+    var attempts=0;
+    var placed=0;
+    while(placed<count && attempts<40){
+      attempts++;
+      var i=placed+attempts*0.13;
       var x=z.x0+Math.floor(h(i,1,z.id)*(z.x1-z.x0));
       var y=z.y0+Math.floor(h(i,2,z.id)*(z.y1-z.y0));
-      if(self.blocked(x,y)) continue;
-      if(Math.abs(x-20)<=8&&y>=36) continue; // 村庄安全区不放
+      if(self.blocked(x,y) || nearSpecial(x,y) || !farFromOthers(x,y)) continue;
       var mk=z.monsters[Math.floor(h(i,3,z.id)*z.monsters.length)];
       self.mobs.push({ key:mk, x:x, y:y, phase:h(i,4,z.id)*6 });
+      placed++;
     }
   });
 };
@@ -302,6 +325,9 @@ World.tryEncounter = function(){
 World.checkTileEvent = function(){
   var gx=Math.round(this.px), gy=Math.round(this.py);
   var self=this, now=Date.now();
+  /* v6.7 脱战保护：战斗结束后短时间内不触发任何遇敌，
+   * 避免战后站在怪物格上、或卡在两只怪中间反复开战。宝箱仍可开。 */
+  if (now < (this.combatGraceUntil||0)) return;
   /* 宝箱：靠近自动开 */
   Object.keys(this.chests).forEach(function(i){
     var c=self.chests[i];
@@ -317,7 +343,9 @@ World.checkTileEvent = function(){
     var rk='mob_'+m.x+'_'+m.y;
     if (self.mobRespawn[rk] && now-self.mobRespawn[rk]<20000) continue;
     if (m.x===gx && m.y===gy){
-      var mon=D.MON_BY_KEY[m.key]; var z=self.zoneAt(m.x,m.y);
+      var z=self.zoneAt(m.x,m.y);
+      if (z && !self.zoneKnown(z.id)) continue; // 迷雾未探索区：看得见也不偷袭
+      var mon=D.MON_BY_KEY[m.key];
       var lv=1+(z?z.id:0)*4+Math.floor(Math.random()*3)+gradeLv();
       self.pendingMob=m;
       if (self.onEncounter) self.onEncounter(mon, lv, false);
@@ -329,11 +357,17 @@ World.checkTileEvent = function(){
 /* 主动交互（靠近怪物 / NPC / Boss 时点交互键）；同时踩到怪物也会自动遇敌 */
 World.interact = function(){
   var gx=Math.round(this.px), gy=Math.round(this.py);
+  /* 脱战保护期内不主动遇敌（NPC/宝箱/Boss 仍可交互） */
+  var inGrace = Date.now() < (this.combatGraceUntil||0);
   /* 优先检测附近可见怪物 */
   var self=this, now=Date.now(), nearMob=null;
-  this.mobs.some(function(m){
+  if (!inGrace) this.mobs.some(function(m){
     if (self.mobRespawn['mob_'+m.x+'_'+m.y] && now-self.mobRespawn['mob_'+m.x+'_'+m.y]<20000) return false;
-    if (Math.abs(m.x-gx)<=1 && Math.abs(m.y-gy)<=1){ nearMob=m; return true; }
+    if (Math.abs(m.x-gx)<=1 && Math.abs(m.y-gy)<=1){
+      var mz=self.zoneAt(m.x,m.y);
+      if (mz && !self.zoneKnown(mz.id)) return false; // 迷雾未探索区不遇敌
+      nearMob=m; return true;
+    }
     return false;
   });
   if (nearMob){
@@ -354,9 +388,27 @@ World.interact = function(){
   }
   if (this.toastFn) this.toastFn('附近没有可交互的对象');
 };
-/* 战斗胜利后，标记该可见怪物暂离（20秒重生） */
+/* 战斗胜利后：标记该怪物暂离 + 把玩家推离怪物格 + 开启脱战保护。
+ * v6.7：战后站在怪物格上或卡在两怪之间会被立刻再次触发，这里主动推开并给 3 秒保护。 */
 World.markMobDefeated = function(){
-  if (this.pendingMob){ this.mobRespawn['mob_'+this.pendingMob.x+'_'+this.pendingMob.y]=Date.now(); this.pendingMob=null; }
+  var now=Date.now();
+  if (this.pendingMob){
+    this.mobRespawn['mob_'+this.pendingMob.x+'_'+this.pendingMob.y]=now;
+    /* 把玩家推到相邻的安全空格（不在任何怪物格、非障碍），避免原地再触发 */
+    var mx=this.pendingMob.x, my=this.pendingMob.y;
+    var dirs=[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+    for (var i=0;i<dirs.length;i++){
+      var nx=mx+dirs[i][0], ny=my+dirs[i][1];
+      if (this.blocked(nx,ny)) continue;
+      if (this.mobs.some(function(m){ return m.x===nx&&m.y===ny; })) continue;
+      this.px=nx; this.py=ny; break;
+    }
+    this.vx=0; this.vy=0;
+    this.pendingMob=null;
+    this.savePos();
+  }
+  /* 3 秒脱战保护：期间踩到任何怪物都不会开战 */
+  this.combatGraceUntil = now + 3000;
 };
 
 /* ---------- 渲染 ---------- */
@@ -515,7 +567,7 @@ World.drawMiniMap = function(){
   mc2.clearRect(0,0,W,H);
   /* 玩家当前所在区域（永远可见） */
   var curZone=this.zoneAt(Math.round(this.px),Math.round(this.py));
-  var known=function(id){ return !E.S || !E.S.explored ? true : !!E.S.explored[id] || (curZone&&curZone.id===id); };
+  var known=function(id){ return World.zoneKnown(id); };
   /* 区域底色：未探索区域盖迷雾（暗色 + 斜纹 + 问号） */
   MAP.zones.forEach(function(z){
     var x=z.x0*sx, y=z.y0*sy, w=(z.x1-z.x0)*sx, h=(z.y1-z.y0)*sy;

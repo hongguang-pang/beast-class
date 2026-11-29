@@ -1,5 +1,5 @@
 /* 知识大陆 · 知识远征 离线缓存（scope=/rpg/，与主站/诊断站隔离） */
-const VERSION = 'rpg-v6.6.0';
+const VERSION = 'rpg-v6.7.0';
 const SHELL = [
   './','./index.html','./style.css?v=31','./manifest.webmanifest',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-192-maskable.png','./icons/icon-512-maskable.png',
@@ -9,7 +9,7 @@ const SHELL = [
   './data/knowledge.js?v=8','./data/kg/g1.js?v=8','./data/kg/g2.js?v=8','./data/kg/g3.js?v=8',
   './data/kg/g4.js?v=8','./data/kg/g5.js?v=8','./data/kg/g6.js?v=8','./data/kg/g7.js?v=8',
   './data/kg/g8.js?v=8','./data/kg/g9.js?v=8','./data/kg/g10.js?v=8','./data/kg/g11.js?v=8','./data/kg/g12.js?v=8',
-  './js/data.js?v=24','./js/mapart.js?v=15','./js/audio.js?v=9','./js/fx.js?v=8','./js/engine.js?v=22','./js/codex.js?v=12','./js/campaign.js?v=15','./js/story.js?v=13','./js/npcfriend.js?v=14','./js/talents.js?v=15','./js/grades.js?v=2','./js/world.js?v=22','./js/battle.js?v=22','./js/ui.js?v=30','./js/tutorial.js?v=12','./js/main.js?v=19',
+  './js/data.js?v=25','./js/mapart.js?v=15','./js/audio.js?v=9','./js/fx.js?v=8','./js/engine.js?v=22','./js/codex.js?v=12','./js/campaign.js?v=15','./js/story.js?v=13','./js/npcfriend.js?v=14','./js/talents.js?v=15','./js/grades.js?v=2','./js/world.js?v=23','./js/battle.js?v=22','./js/ui.js?v=30','./js/tutorial.js?v=12','./js/main.js?v=19',
   './audio/sfx/click.ogg','./audio/sfx/hit.ogg','./audio/sfx/skill.ogg','./audio/sfx/correct.ogg','./audio/sfx/wrong.ogg','./audio/sfx/win.ogg','./audio/sfx/levelup.ogg','./audio/sfx/chest.ogg','./audio/sfx/encounter.ogg','./audio/sfx/stun.ogg','./audio/sfx/target.ogg','./audio/sfx/run.ogg','./audio/sfx/heal.ogg',
   './js/petdex.js?v=12','./js/petdexpark.js?v=10',
   './images/mon/b01-mushroom-king.webp','./images/mon/b02-toy-trex.webp','./images/mon/b03-storm-lord.webp','./images/mon/b04-lava-beast.webp','./images/mon/b05-frost-queen.webp','./images/mon/b06-knowledge-lord.webp','./images/mon/e01-data-slime.webp','./images/mon/e02-noisy-bat.webp','./images/mon/e03-ink-octopus.webp','./images/mon/e04-howling-wolf.webp','./images/mon/e05-sand-scorpion.webp','./images/mon/e06-letter-snake.webp','./images/mon/e07-abacus-beetle.webp','./images/mon/e08-mist-jelly.webp','./images/mon/e09-typo-spider.webp','./images/mon/e10-doze-ghost.webp','./images/mon/e11-fire-spirit.webp','./images/mon/e12-moss-golem.webp','./images/mon/e13-water-slime.webp','./images/mon/e14-shadow-bat.webp','./images/mon/e15-star-sprite.webp','./images/mon/e16-crystal-golem.webp','./images/npc/npc-chief.webp','./images/npc/npc-explorer.webp','./images/npc/npc-pharmacist.webp','./images/npc/npc-scholar.webp','./images/npc/npc-trainer.webp','./images/npc/player-hero.webp',

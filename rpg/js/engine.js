@@ -665,11 +665,30 @@ function evoInfo(pet){
   if (pet.lv < cfg.lv) reason = '需要 Lv'+cfg.lv+'（当前 Lv'+pet.lv+'）';
   else if (haveMat < cfg.mat) reason = D.EVOMATS[matKey].name+'不足（'+haveMat+'/'+cfg.mat+'）';
   else if (haveCore < cfg.core) reason = '进化核心不足（'+haveCore+'/'+cfg.core+'）';
+  /* v6.8：进化前后属性预览。实际倍率 = D.evoMult(evo)（每阶 +12%，线性叠加）。
+   * 注意 petStat 里 HP 有固定 +稀有度*4，进化不影响该常数，故用比率推算：
+   * 后代属性 ≈ 当前属性 × evoMult(new)/evoMult(old)，再对 HP 的常数项做还原。 */
+  var preview = null;
+  if (p){
+    var oldM = D.evoMult(pet.evo);
+    var newM = D.evoMult((pet.evo||0)+1);
+    var ratio = newM/oldM;
+    var from = { hp:curMaxHp(pet), atk:petStat(pet,'atk'), def:petStat(pet,'def'), spd:petStat(pet,'spd') };
+    var hpConst = D.RAR[p.rar]*4;  /* petStat 中 HP 的固定加成，不随进化变化 */
+    preview = {
+      hp:  Math.round((from.hp-hpConst)*ratio)+hpConst,
+      atk: Math.round(from.atk*ratio),
+      def: Math.round(from.def*ratio),
+      spd: Math.round(from.spd*ratio),
+      from:from
+    };
+  }
   return {
     can: !reason, reason:reason, matKey:matKey,
     cost:{ mat:cfg.mat, core:cfg.core, lv:cfg.lv },
     have:{ mat:haveMat, core:haveCore },
-    nextName:cfg.to
+    nextName:cfg.to, nextEvo:(pet.evo||0)+1,
+    preview:preview
   };
 }
 /* 执行进化：扣除素材、evo+1、回满属性 */
@@ -690,6 +709,65 @@ function evolvePet(teamIndex){
   var p=D.PET_BY_ID[pet.id];
   return { ok:true, msg:'✨ '+p.name+' 进化为「'+cfg.to+'」形态！全属性 +12%', evo:pet.evo };
 }
+/* ---------- v6.8 战斗外通用道具使用 ----------
+ * 对队伍中指定宠物使用一个道具；战斗内外共用同一套百分比/复活/经验逻辑。
+ * 返回 {ok, msg, used, ups}。used=是否实际消耗了道具。
+ * teamIndex 省略时用当前出战宠物；revive 会自动寻找第一个倒下的宠物。 */
+function useItemOnPet(k, teamIndex){
+  if (!S) return { ok:false, msg:'尚未开始冒险', used:false };
+  var it = D.ITEMS[k];
+  if (!it) return { ok:false, msg:'未知道具', used:false };
+  if ((S.bag[k]||0) <= 0) return { ok:false, msg:'没有这个道具了', used:false };
+
+  /* 复活：找第一个倒下的宠物（若未指定或指定者未倒下） */
+  if (k==='revive'){
+    var down = -1;
+    for (var i=0;i<S.team.length;i++){ if (S.team[i].hp<=0){ down=i; break; } }
+    if (down<0) return { ok:false, msg:'队伍里没有倒下的宠物，先留着吧', used:false };
+    var rp = S.team[down];
+    rp.hp = Math.round(curMaxHp(rp)*0.5);
+    S.bag[k]--;
+    save();
+    return { ok:true, used:true, msg:'🌸 '+((D.PET_BY_ID[rp.id]||{}).name||'宠物')+' 复活，恢复 50% HP' };
+  }
+
+  /* 其它道具：必须有明确的目标宠物 */
+  var idx = (typeof teamIndex==='number') ? teamIndex : S.active;
+  var pet = S.team[idx];
+  if (!pet) return { ok:false, msg:'没有可选宠物', used:false };
+  var pname = (D.PET_BY_ID[pet.id]||{}).name || pet.id;
+  var detail = [];
+
+  if (it.heal){
+    var gotH=0, gotM=0;
+    if (it.heal.hp){
+      var mx=curMaxHp(pet);
+      gotH=Math.min(mx-pet.hp, Math.round(mx*it.heal.hp));
+      if (gotH<0) gotH=0;
+      pet.hp+=gotH; if(gotH) detail.push('恢复 '+gotH+' HP');
+    }
+    if (it.heal.mp){
+      var mm=curMaxMp(pet);
+      gotM=Math.min(mm-pet.mp, Math.round(mm*it.heal.mp));
+      if (gotM<0) gotM=0;
+      pet.mp+=gotM; if(gotM) detail.push('恢复 '+gotM+' MP');
+    }
+    if (!gotH && !gotM) return { ok:false, msg:pname+' 的生命和能量都已满，先不用药', used:false };
+    S.bag[k]--; save();
+    return { ok:true, used:true, msg:it.emoji+' '+pname+' '+detail.join('、') };
+  }
+  else if (k==='candy'){
+    var ups=addExp(pet, 60);
+    S.bag[k]--; save();
+    return { ok:true, used:true, ups:ups, msg:'🍬 '+pname+' 获得 60 经验'+(ups?(' · 升了 '+ups+' 级！'):'') };
+  }
+  else if (k==='antidote'){
+    S.bag[k]--; save();
+    return { ok:true, used:true, msg:'🌿 已给 '+pname+' 使用清醒草' };
+  }
+  return { ok:false, msg:'这个道具只能在战斗中使用', used:false };
+}
+
 /* 用碎片召唤宠物 */
 function summonFromShards(id){
   if (!S || !D.PET_BY_ID[id]) return { ok:false, msg:'宠物不存在' };
@@ -730,5 +808,6 @@ window.RPG_ENGINE = {
   questProgressFromStats:questProgressFromStats, syncAllProgress:syncAllProgress,
   sideQuest:sideQuest, acceptSide:acceptSide, bumpSide:bumpSide, sideTurnInAvailable:sideTurnInAvailable,
   completeSide:completeSide, readySideForNPC:readySideForNPC, openSideForNPC:openSideForNPC,
-  rollDrops:rollDrops, evoInfo:evoInfo, evolvePet:evolvePet, summonFromShards:summonFromShards
+  rollDrops:rollDrops, evoInfo:evoInfo, evolvePet:evolvePet, summonFromShards:summonFromShards,
+  useItemOnPet:useItemOnPet
 };

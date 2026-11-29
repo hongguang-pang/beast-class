@@ -673,3 +673,27 @@ button{font-family:inherit;cursor:pointer;border:none;outline:none;}
 .grade-graduate:active{transform:translateY(1px);}
 .grade-tip,.grade-max{font-size:10.5px;color:#9a8fbf;line-height:1.5;}
 .grade-max{color:#ffd35c;font-weight:800;}
+
+/* v6.8 战斗外道具使用按钮 */
+.bag-use{flex:0 0 auto;margin-left:4px;padding:4px 10px;border:none;border-radius:8px;cursor:pointer;
+  font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,#4a3a7a,#6b52b0);
+  border:1px solid #a78bfa55;}
+.bag-use:hover{background:linear-gradient(135deg,#5a4a9a,#7d62c8);}
+.bag-use:active{transform:translateY(1px);}
+
+/* v6.8 进化可触发提醒 + 效果对比表 */
+.pc-evo.evo-ready{background:linear-gradient(135deg,#f5b301,#ff7a3d)!important;color:#3a2600!important;
+  box-shadow:0 0 10px #ffb30188;animation:evoPulse 1.4s ease-in-out infinite;}
+@keyframes evoPulse{0%,100%{box-shadow:0 0 8px #ffb30166;}50%{box-shadow:0 0 16px #ffb301cc;}}
+.evo-compare{margin:10px 0;border:1px solid #a78bfa55;border-radius:10px;overflow:hidden;background:#ffffff08;}
+.evo-cmp-head,.evo-cmp-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:5px 10px;font-size:12px;}
+.evo-cmp-head{background:#ffffff12;color:#b9a8e8;font-weight:800;font-size:11px;}
+.evo-cmp-row{border-top:1px solid #ffffff10;color:#d8d0f0;align-items:center;}
+.evo-cmp-row span:nth-child(2){color:#9a8fbf;}
+.evo-cmp-row .up{color:#8fe3a8;font-weight:800;}
+.evo-cost{font-size:12px;color:#d8d0f0;line-height:1.7;}
+
+/* v6.8 HUD 队伍按钮可进化红点 */
+#hudParty{position:relative;}
+#hudParty.has-evo::after{content:'✨';position:absolute;top:-5px;right:-5px;font-size:11px;
+  animation:evoPulse 1.2s ease-in-out infinite;}

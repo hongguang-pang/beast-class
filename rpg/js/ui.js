@@ -49,7 +49,18 @@ UI.show = function(view){
     if (window.RPG_AUDIO && !window.RPG_AUDIO.isMuted()) window.RPG_AUDIO.playBGM('world');
   } else { W.enabled=false; }
   if (view==='titleView'){ if(window.RPG_AUDIO) window.RPG_AUDIO.playBGM('none'); }
-  if (view==='partyView'){ if(E.syncAllProgress) E.syncAllProgress(); UI.renderParty(); }
+  if (view==='partyView'){
+    if(E.syncAllProgress) E.syncAllProgress();
+    UI.renderParty();
+    /* v6.8：有宠物可进化时主动提醒（每次进入队伍页最多提示一次） */
+    if (E.S && E.evoInfo){
+      var readyCount=E.S.team.filter(function(p){ return E.evoInfo(p).can; }).length;
+      if (readyCount>0){
+        var _names=E.S.team.filter(function(p){return E.evoInfo(p).can;}).map(function(p){return (D.PET_BY_ID[p.id]||{}).name||p.id;});
+        setTimeout(function(){ UI.toast('✨ '+_names.join('、')+' 可以进化了！点「⬆ 进化」查看效果'); }, 300);
+      }
+    }
+  }
   if (view==='questView'){ if(E.syncAllProgress) E.syncAllProgress(); UI.renderQuestCenter(); UI.bindQuestTabs(); }
   if (view==='codexView') UI.renderCodex();
   if (view==='switchView') UI.renderSwitch();
@@ -106,6 +117,13 @@ UI.updateHUD = function(){
         else { S.active=i; E.save(); UI.renderParty(); UI.updateHUD(); }
       });
     });
+  }
+  /* v6.8：HUD 队伍按钮显示「可进化」红点，地图上也能第一时间发现 */
+  var partyBtn=$('hudParty');
+  if (partyBtn && E.evoInfo){
+    var canEvo=S.team.some(function(p){ return E.evoInfo(p).can; });
+    partyBtn.classList.toggle('has-evo',!!canEvo);
+    if (canEvo) partyBtn.setAttribute('data-evo','1'); else partyBtn.removeAttribute('data-evo');
   }
 };
 
@@ -183,7 +201,7 @@ UI.renderParty = function(){
       '<div class="pc-stats">攻 '+E.petStat(p,'atk')+' · 防 '+E.petStat(p,'def')+' · 速 '+E.petStat(p,'spd')+' · 形态 '+D.stageForEvo(p.evo).name+'</div>'+
       '<div class="pc-actions">'+
       (i===S.active?'<span class="pc-active">出战中</span>':'<button data-act="lead" data-i="'+i+'">设为首发</button>')+
-      '<button class="pc-evo" data-act="evo" data-i="'+i+'">⬆ 进化</button>'+
+      '<button class="pc-evo'+(E.evoInfo(p).can?' evo-ready':'')+'" data-act="evo" data-i="'+i+'">⬆ 进化'+(E.evoInfo(p).can?' ✨':'')+'</button>'+
       '</div></div>';
   }).join('');
   Array.prototype.forEach.call(grid.querySelectorAll('[data-act="lead"]'),function(b){
@@ -195,14 +213,28 @@ UI.renderParty = function(){
       var pet=S.team[idx], info=E.evoInfo(pet);
       var p=D.PET_BY_ID[pet.id];
       var matName=D.EVOMATS[info.matKey]?D.EVOMATS[info.matKey].name:'素材';
-      var body='<b>'+esc(p.name)+'</b> 当前为「'+D.stageForEvo(pet.evo||0).name+'」形态。<br><br>'+
+      /* v6.8：进化效果预览（当前 → 进化后） */
+      var pv=info.preview;
+      var effectHtml='';
+      if (pv){
+        effectHtml='<div class="evo-compare">'+
+          '<div class="evo-cmp-head"><span>属性</span><span>当前</span><span>进化后</span></div>'+
+          '<div class="evo-cmp-row"><span>❤️ 生命</span><span>'+pv.from.hp+'</span><span class="up">'+pv.hp+' ↑</span></div>'+
+          '<div class="evo-cmp-row"><span>⚔️ 攻击</span><span>'+pv.from.atk+'</span><span class="up">'+pv.atk+' ↑</span></div>'+
+          '<div class="evo-cmp-row"><span>🛡️ 防御</span><span>'+pv.from.def+'</span><span class="up">'+pv.def+' ↑</span></div>'+
+          '<div class="evo-cmp-row"><span>💨 速度</span><span>'+pv.from.spd+'</span><span class="up">'+pv.spd+' ↑</span></div>'+
+          '</div>';
+      }
+      var body='<b>'+esc(p.name)+'</b> 当前为「'+D.stageForEvo(pet.evo||0).name+'」形态'+
+        (info.nextName?(' → 进化为「'+esc(info.nextName)+'」'):'')+'。<br><br>'+
         (info.can
-          ? '✅ 可以进化！进化后全属性 <b>+12%</b>，并变化形态。'
-          : '进化条件（'+info.reason+'）：')+
-        '<br>等级：Lv'+pet.lv+' / 需要 Lv'+info.cost.lv+
+          ? '✅ <b style="color:#8fe3a8">可以进化！</b>全属性 <b>+12%</b>，形态变化。'
+          : '⏳ 进化条件（'+info.reason+'）：')+
+        effectHtml+
+        '<div class="evo-cost">等级：Lv'+pet.lv+' / 需要 Lv'+info.cost.lv+
         '<br>'+matName+'：'+(info.have?info.have.mat:0)+' / '+info.cost.mat+
-        '<br>💠 进化核心：'+(info.have?info.have.core:0)+' / '+info.cost.core+
-        '<br><br><small>进化素材由精英怪/Boss 掉落，支线任务也奖励专属素材。</small>';
+        '<br>💠 进化核心：'+(info.have?info.have.core:0)+' / '+info.cost.core+'</div>'+
+        '<br><small>进化素材由精英怪/Boss 掉落，支线任务也奖励专属素材。</small>';
       var actions = info.can ? [{ label:'⬆ 确认进化', alt:true, fn:function(){
         var ov=document.getElementById('dlgOverlay'); if(ov) ov.classList.add('hidden');
         var r=E.evolvePet(idx);
@@ -217,7 +249,10 @@ UI.renderParty = function(){
   if(bag){
     var bagHtml=Object.keys(D.ITEMS).map(function(k){
       var it=D.ITEMS[k];
-      return '<div class="bag-item"><span class="bi-icon">'+it.emoji+'</span><div><b>'+it.name+'</b><small>'+it.desc+'</small></div><span class="bi-num">×'+(S.bag[k]||0)+'</span></div>';
+      var num=S.bag[k]||0;
+      /* v6.8：战斗外可用道具加「使用」按钮（数量>0 时） */
+      var useBtn = num>0 ? '<button class="bag-use" data-use="'+k+'">使用</button>' : '';
+      return '<div class="bag-item"><span class="bi-icon">'+it.emoji+'</span><div><b>'+it.name+'</b><small>'+it.desc+'</small></div><span class="bi-num">×'+num+'</span>'+useBtn+'</div>';
     }).join('');
     /* v6.5 进化素材 */
     var matKeys=Object.keys(D.EVOMATS);
@@ -226,6 +261,10 @@ UI.renderParty = function(){
       return '<div class="bag-item mat"><span class="bi-icon">'+m.emoji+'</span><div><b>'+m.name+'</b><small>'+m.desc+'</small></div><span class="bi-num">×'+((S.evoMats&&S.evoMats[k])||0)+'</span></div>';
     }).join('');
     bag.innerHTML=bagHtml;
+    /* v6.8：绑定「使用」按钮 */
+    Array.prototype.forEach.call(bag.querySelectorAll('[data-use]'),function(b){
+      b.addEventListener('click',function(){ UI.useBagItem(b.getAttribute('data-use')); });
+    });
   }
   /* v6.5 宠物碎片（集齐可召唤） */
   UI.renderShards($('shardBox'));
@@ -258,6 +297,38 @@ UI.renderParty = function(){
   UI.renderSideBox($('sideBox'));
   /* 剧情关卡链（当前年级全部知识点/单元）——任务中心有独立入口，这里保留兼容 */
   UI.renderCampaignBox($('campaignBox'));
+};
+
+/* v6.8 战斗外使用道具：弹出队伍宠物选择，选中使用 engine 通用逻辑 */
+UI.useBagItem = function(k){
+  var S=E.S; if(!S) return;
+  var it=D.ITEMS[k]; if(!it) return;
+  if ((S.bag[k]||0)<=0){ UI.toast('没有这个道具了'); return; }
+  /* 还魂草：自动复活倒下的宠物，无需选择 */
+  if (k==='revive'){
+    var rr=E.useItemOnPet('revive');
+    UI.toast(rr.msg);
+    if (rr.used){ UI.renderParty(); UI.updateHUD(); }
+    return;
+  }
+  /* 其它道具：列出队伍宠物供选择 */
+  var body='<b style="font-size:15px">'+it.emoji+' '+it.name+'</b><br>'+esc(it.desc)+'<br><br>请选择要使用的宠物：';
+  var actions=S.team.map(function(pet,i){
+    var pp=D.PET_BY_ID[pet.id]||{};
+    var mxHp=E.curMaxHp(pet), mxMp=E.curMaxMp(pet);
+    var sub='HP '+pet.hp+'/'+mxHp+' · MP '+pet.mp+'/'+mxMp+' · Lv'+pet.lv;
+    return {
+      label:(pp.emoji||'🐾')+' '+esc(pp.name||pet.id),
+      sub:sub,
+      fn:function(){
+        var ov=document.getElementById('dlgOverlay'); if(ov) ov.classList.add('hidden');
+        var r=E.useItemOnPet(k, i);
+        UI.toast(r.msg);
+        if (r.used){ UI.renderParty(); UI.updateHUD(); }
+      }
+    };
+  });
+  UI.dialog('使用道具', body, function(){}, actions, '取消');
 };
 
 /* 知识点掌握/关卡链渲染（队伍页与任务中心共用） */

@@ -440,8 +440,12 @@ A.build = function(obstacles){
   obstacles = obstacles || {};
   if(this.base && this.ready) return this.base;
   var T=this.T, cols=MAP.cols, rows=MAP.rows, W=this.W=cols*T, H=this.H=rows*T;
-  var cv=document.createElement('canvas'); cv.width=W; cv.height=H;
-  var c=cv.getContext('2d');
+  /* v7.2.1 性能：底图按 0.6 倍分辨率烘焙。地图扩到 96x72 后原尺寸 23.7MB，
+   * 在低端 WebView 上合成/贴图很重；降采样后约 8.5MB，地形为色块+简单形状，视觉几乎无损。
+   * 所有绘制仍用世界坐标 T，靠 c.scale 统一缩放；blit 时源坐标除以比例还原。 */
+  var SCALE=this.SCALE=0.6;
+  var cv=document.createElement('canvas'); cv.width=Math.round(W*SCALE); cv.height=Math.round(H*SCALE);
+  var c=cv.getContext('2d'); c.scale(SCALE,SCALE);
 
   // 1) 地块底色 + 噪声 + 网格 + 地形装饰
   for(var gy=0;gy<rows;gy++) for(var gx=0;gx<cols;gx++){
@@ -539,7 +543,9 @@ A.build = function(obstacles){
 /* 供 world.js 调用的便捷方法：把底图按视口贴到目标 ctx */
 A.blit = function(ctx, camX, camY, viewW, viewH){
   if(!this.ready) return false;
-  ctx.drawImage(this.base, camX, camY, viewW, viewH, 0, 0, viewW, viewH);
+  /* 底图按 SCALE 烘焙，源矩形换算到低分辨率坐标；目标仍是视口原尺寸 */
+  var s=this.SCALE||1;
+  ctx.drawImage(this.base, camX*s, camY*s, viewW*s, viewH*s, 0, 0, viewW, viewH);
   return true;
 };
 

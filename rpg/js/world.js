@@ -707,23 +707,32 @@ World.drawWaterShimmer = function(now){
 /* 地图氛围粒子：漂浮的光点，营造森林萤火虫/魔法大陆氛围 */
 World.drawAmbient = function(now){
   var c=this.ctx;
+  /* v7.2.1 性能：shadowBlur 在移动端 WebView 是逐帧高斯模糊，极贵。
+   * 改为一次性预渲染两张柔光贴图，运行时只 drawImage（无 shadowBlur）。 */
+  if (!this._glowTex){
+    var mk=function(rgb){
+      var cv=document.createElement('canvas'); cv.width=cv.height=24;
+      var g=cv.getContext('2d'), grd=g.createRadialGradient(12,12,0,12,12,12);
+      grd.addColorStop(0,rgb); grd.addColorStop(0.35,rgb.replace('1)','0.5)')); grd.addColorStop(1,rgb.replace('1)','0)'));
+      g.fillStyle=grd; g.fillRect(0,0,24,24); return cv;
+    };
+    this._glowTex={ warm:mk('rgba(255,232,174,1)'), cool:mk('rgba(216,244,255,1)') };
+  }
   if (!this._amb){
     this._amb=[];
-    for (var i=0;i<26;i++) this._amb.push({ x:Math.random(), y:Math.random(), p:Math.random()*6.28, s:0.6+Math.random()*1.2, warm:Math.random()<0.5 });
+    for (var i=0;i<18;i++) this._amb.push({ x:Math.random(), y:Math.random(), p:Math.random()*6.28, s:0.6+Math.random()*1.2, warm:Math.random()<0.5 });
   }
   for (var i=0;i<this._amb.length;i++){
     var a=this._amb[i];
-    /* 在可视区内循环漂移 */
     var ax=((a.x + Math.sin(now/2600+a.p)*0.02)%1+1)%1;
     var ay=((a.y + now/9000*a.s)%1+1)%1;
     var px=ax*this.viewW, py=ay*this.viewH;
     var glow=0.45+0.55*(0.5+0.5*Math.sin(now/380+a.p));
-    c.save(); c.globalAlpha=glow*0.7;
-    c.shadowBlur=8*a.s; c.shadowColor=a.warm?'#ffd873':'#9fe8ff';
-    c.fillStyle=a.warm?'#ffecae':'#d8f4ff';
-    c.beginPath(); c.arc(px,py,1.6*a.s,0,6.28); c.fill();
-    c.restore();
+    var sz=11*a.s;
+    c.globalAlpha=glow*0.7;
+    c.drawImage(a.warm?this._glowTex.warm:this._glowTex.cool, px-sz/2, py-sz/2, sz, sz);
   }
+  c.globalAlpha=1;
 };
 World.sprite = function(emoji, gx, gy, shadow, color){
   var c=this.ctx,t=this.tile;

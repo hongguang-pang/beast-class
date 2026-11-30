@@ -112,7 +112,7 @@ function wire(){
     /* chest 主线/支线进度在 world.js 开箱处已推进，这里不重复 */
   };
   U.toastFn=function(m){ U.toast(m); };
-  W.zoneFn=function(name){ window.__curZone=name; var el=$('hudZone'); if(el)el.textContent=name; };
+  W.zoneFn=function(name){ if(window.__curZone===name) return; window.__curZone=name; var el=$('hudZone'); if(el)el.textContent=name; };
 
   /* 战斗回调 */
   B.onLog=function(s){

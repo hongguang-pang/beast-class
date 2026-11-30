@@ -239,6 +239,12 @@ UI.renderParty = function(){
         var ov=document.getElementById('dlgOverlay'); if(ov) ov.classList.add('hidden');
         var r=E.evolvePet(idx);
         UI.toast(r.msg);
+        /* Pixelfx 移植：进化汇聚→爆发特效（队伍卡片位置） */
+        if(r.ok && window.RPG_FX && window.RPG_FX.implosion){
+          var card=document.querySelector('#partyGrid [data-act="evo"][data-i="'+idx+'"]');
+          if(card && window.RPG_FX.implosionAt) window.RPG_FX.implosionAt(card, (window.RPG_DATA.PET_BY_ID[p.id]||{}).elem);
+          else window.RPG_FX.implosion(null, (window.RPG_DATA.PET_BY_ID[p.id]||{}).elem);
+        }
         UI.renderParty(); UI.updateHUD();
       }}] : null;
       UI.dialog('⬆ 宠物进化 · '+esc(p.name), body, function(){}, actions, '关闭');

@@ -33,9 +33,10 @@
 
   /* 取得战斗中某个元素的中心坐标（canvas 为 fixed，取视口坐标） */
   function centerOf(id){
-    var el=document.getElementById(id);
+    var el=(typeof id==='object'&&id&&id.getBoundingClientRect)?id:document.getElementById(id);
     if(!el||!canvas) return {x:W/2,y:H/2};
     var a=el.getBoundingClientRect();
+    if(a.width===0&&a.height===0) return {x:W/2,y:H/2};
     return { x:a.left+a.width/2, y:a.top+a.height/2, w:a.width, h:a.height };
   }
 
@@ -51,7 +52,7 @@
       life:opt.life!=null?opt.life:rand(0.4,0.9), max:0,
       size:opt.size!=null?opt.size:rand(2,5),
       shape:opt.shape||'dot', pal:opt.pal||PAL.fire,
-      spin:rand(-6,6), rot:rand(0,6.28), glow:opt.glow!==false,
+      spin:opt.spin!=null?opt.spin:rand(-6,6), rot:opt.rot!=null?opt.rot:rand(0,6.28), glow:opt.glow!==false,
       shrink:opt.shrink!==false
     });
     particles[particles.length-1].max=particles[particles.length-1].life;
@@ -178,6 +179,103 @@
     FX_shake(6,0.25);
   };
 
+  /* ============================================================
+   * Pixelfx 移植特效（MIT, patch-gg/pixelfx）
+   * 保留其 palette ramp / 分层 / 定时编排理念，落到现有粒子渲染器。
+   * ============================================================ */
+
+  /* 星落(star-fall)：多颗流星斜坠，落地白闪+地面环+火花上溅 —— 必杀/暴击用 */
+  var FX_starFall = function(targetId, elem, big){
+    var c=centerOf(targetId||'bEnemyImg');
+    var pal=PAL[elem]||PAL.light;
+    var n=big?9:6;
+    for(var i=0;i<n;i++){
+      (function(k){
+        setTimeout(function(){
+          var sx=c.x+rand(-60,60), sy=c.y-rand(120,200);
+          var ex=c.x+rand(-46,46), ey=c.y+rand(-8,12);
+          var slant=rand(0.25,0.5);
+          /* 拖尾：沿坠落路径回撒 streak 粒子（Pixelfx 的 tapered streak） */
+          for(var t=10;t>=1;t--){
+            var q=t/10;
+            spark(sx+(ex-sx)*q, sy+(ey-sy)*q, {
+              ang:rand(0,6.28), spd:0, g:0, drag:1, life:rand(0.22,0.5),
+              size:rand(2,4.2)*(1-q*0.4), pal:pal, shape:'streak',
+              rot:Math.atan2(ey-sy,ex-sx), spin:0, shrink:true
+            });
+          }
+          /* 星头十字闪 */
+          for(var s=0;s<4;s++) spark(ex,ey,{ang:s*Math.PI/2+rand(-0.2,0.2),spd:rand(30,80),g:0,life:rand(0.2,0.4),size:rand(2,3.5),pal:pal,shape:'star',shrink:true});
+          /* 落地火花上溅 */
+          for(var j=0;j<(big?12:8);j++) spark(ex,ey,{ang:rand(-2.7,-0.45),spd:rand(50,170),g:230,life:rand(0.3,0.6),size:rand(2,4),pal:pal,shape:'dot'});
+          ring(ex,ey,{r0:3,r1:big?38:26,life:0.4,w:3,pal:pal});
+        }, k*(big?90:110));
+      })(i);
+    }
+  };
+
+  /* 大爆炸(big-explosion)：三拍——白色闪光→火球膨胀→烟柱+碎石 —— Boss登场/终击 */
+  var FX_bigExplosion = function(targetId, elem){
+    var c=centerOf(targetId||'bEnemyImg');
+    var pal=PAL[elem]||PAL.fire;
+    /* 第一拍：白光圆顶 */
+    FX_flash('rgba(255,245,210,.34)');
+    ring(c.x,c.y,{r0:6,r1:30,life:0.18,w:9,pal:PAL.light});
+    FX_shake(6,0.22);
+    /* 第二拍：火球膨胀 + 火星 */
+    setTimeout(function(){
+      for(var i=0;i<34;i++) spark(c.x+rand(-12,12),c.y+rand(-8,8),{ang:rand(0,6.28),spd:rand(70,300),g:rand(40,150),life:rand(0.45,0.95),size:rand(3,8),pal:pal,shape:Math.random()<0.4?'star':'dot'});
+      ring(c.x,c.y,{r0:10,r1:78,life:0.38,w:7,pal:pal});
+      setTimeout(function(){ ring(c.x,c.y,{r0:14,r1:104,life:0.45,w:3,pal:pal}); },90);
+    },110);
+    /* 第三拍：蘑菇烟柱(灰紫烟团上升) + 碎石抛落 */
+    setTimeout(function(){
+      for(var k=0;k<22;k++) spark(c.x+rand(-18,18),c.y-rand(0,24),{ang:rand(-1.9,-1.2),spd:rand(30,130),g:-22,life:rand(0.8,1.5),size:rand(8,16),pal:['#83777f','#6e6470','#575060','#3f3947'],shape:'orb',glow:false,shrink:false});
+      for(var r=0;r<16;r++) spark(c.x+rand(-10,10),c.y,{ang:rand(-2.8,-0.35),spd:rand(100,280),g:460,life:rand(0.6,1.1),size:rand(2,5),pal:PAL.gold,shape:'shard',glow:false});
+      FX_shake(10,0.4);
+    },280);
+  };
+
+  /* 漫画冲击(cartoon-pow)：尖角爆星 + 放射线 + 逐字 POW —— 暴击命中用 */
+  var FX_pow = function(targetId, word){
+    var c=centerOf(targetId||'bEnemyImg');
+    var pal=PAL.gold;
+    /* 长短交替的锯齿轮廓（Pixelfx 的 N*2 spikes） */
+    var N=12;
+    for(var i=0;i<N*2;i++){
+      var long=i%2===0, a=i*Math.PI/N-Math.PI/2;
+      spark(c.x,c.y,{ang:a,spd:long?rand(58,76):rand(26,40),g:0,drag:1,life:rand(0.4,0.55),size:long?rand(5,7):rand(3,4),pal:pal,shape:'streak',rot:a,spin:0,shrink:false});
+    }
+    /* 外圈放射线 */
+    for(var j=0;j<16;j++){
+      var aj=j/16*6.28+rand(-0.1,0.1);
+      spark(c.x+Math.cos(aj)*22,c.y+Math.sin(aj)*22,{ang:aj,spd:rand(70,130),g:0,drag:1,life:rand(0.25,0.4),size:2,pal:pal,shape:'streak',rot:aj,spin:0,shrink:false});
+    }
+    ring(c.x,c.y,{r0:8,r1:62,life:0.3,w:6,pal:pal});
+    floatText(c.x,c.y-6,word||'POW!',{color:'#fff07a',size:42,stroke:'#6e1a12',life:0.75,vy:-26});
+    FX_shake(8,0.3);
+  };
+
+  /* 旋涡(implosion)：粒子从四周向中心汇聚后反向爆发 —— 技能蓄力/进化用 */
+  var FX_implosion = function(targetId, elem){
+    var c=centerOf(targetId||'bMyImg');
+    var pal=PAL[elem]||PAL.dark;
+    for(var i=0;i<40;i++){
+      var a=rand(0,6.28), r=rand(70,150);
+      spark(c.x+Math.cos(a)*r, c.y+Math.sin(a)*r, {
+        ang:a+Math.PI, spd:r*2.1, g:0, drag:1, life:0.5,
+        size:rand(2,5), pal:pal, shape:Math.random()<0.3?'star':'dot', glow:true
+      });
+    }
+    ring(c.x,c.y,{r0:90,r1:8,life:0.52,w:5,pal:pal});
+    setTimeout(function(){
+      ring(c.x,c.y,{r0:6,r1:72,life:0.42,w:6,pal:pal});
+      for(var k=0;k<22;k++) spark(c.x,c.y,{ang:rand(0,6.28),spd:rand(90,240),g:110,life:rand(0.35,0.7),size:rand(2,5),pal:pal,shape:'dot'});
+      FX_flash('rgba(180,120,255,.22)');
+      FX_shake(6,0.28);
+    },470);
+  };
+
   /* ---------- 渲染循环 ---------- */
   function tick(now){
     if(!running) return;
@@ -204,6 +302,12 @@
         ctx.beginPath(); ctx.ellipse(0,0,sz*1.5,sz*0.6,0,0,6.28); ctx.fill();
       } else if(p.shape==='slash'){
         ctx.fillRect(-sz*2.2,-sz*0.35,sz*4.4,sz*0.7);
+      } else if(p.shape==='streak'){
+        /* Pixelfx star-fall 拖尾：沿速度方向的细长渐隐条 */
+        ctx.fillRect(-sz*4.5,-sz*0.32,sz*9,sz*0.64);
+      } else if(p.shape==='shard'){
+        /* Pixelfx big-explosion 碎石：三角碎片 */
+        ctx.beginPath(); ctx.moveTo(-sz,-sz*0.7); ctx.lineTo(sz,0); ctx.lineTo(-sz*0.6,sz*0.9); ctx.closePath(); ctx.fill();
       } else if(p.shape==='orb'){
         ctx.beginPath(); ctx.arc(0,0,sz,0,6.28); ctx.fill();
         ctx.globalAlpha=alpha*0.4; ctx.beginPath(); ctx.arc(0,0,sz*1.8,0,6.28); ctx.fill();
@@ -277,6 +381,9 @@
     slash:FX_slash, burst:FX_burst, circle:FX_circle, hit:FX_hit,
     damage:FX_damage, healText:FX_healText, shake:FX_shake, flash:FX_flash,
     victory:FX_victory, lootBeam:FX_lootBeam, levelUp:FX_levelUp, hurt:FX_hurt,
+    /* Pixelfx 移植特效 */
+    starFall:FX_starFall, bigExplosion:FX_bigExplosion, pow:FX_pow, implosion:FX_implosion,
+    implosionAt: function(el, elem){ FX_implosion(el, elem); },
     clear: function(){ particles=[]; rings=[]; texts=[]; if(ctx)ctx.clearRect(0,0,W,H); if(sceneEl)sceneEl.style.transform=''; }
   };
   window.RPG_FX=FX;

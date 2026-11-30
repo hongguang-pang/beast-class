@@ -53,6 +53,8 @@ Battle.start = function(mon, lv, isBoss){
   var el=D.ELEMENTS[mon.elem];
   var tierTag = D.isElite(mon) ? '🔶 精英' : '';
   log((isBoss?'👹 BOSS 登场':(tierTag?'⚔️ '+tierTag+'怪':'⚔️ 遭遇野怪'))+'：'+mon.name+'（'+el.icon+el.name+' Lv'+lv+'）');
+  /* Pixelfx 移植：Boss/精英登场先来一次大爆炸震慑 */
+  if ((isBoss || D.isElite(mon)) && FX && FX.bigExplosion) setTimeout(function(){ FX.bigExplosion('bEnemyImg', mon.elem); }, 120);
   /* 越级压制提示：怪物等级明显高于出战宠物时，明确警告难度 */
   if (sc.gapUp>0 && !isBoss){
     log('⚠️ 越级压制！怪物 Lv'+lv+' 高出你 '+sc.gap+' 级，攻防大幅增强（×'+(1+sc.gapUp).toFixed(1)+'），建议先练级或换克制属性。');
@@ -170,6 +172,9 @@ Battle.playerAttack = function(power, isSkill, kind){
     if (isSkill){
       FX.circle('bMyImg', elem);
       (function(el,big){ setTimeout(function(){ FX.burst('bEnemyImg', el, big); }, 220); })(elem, kind==='ult'||subjectCrit);
+      /* Pixelfx 移植：必杀=星落群降，答题暴击=漫画 POW 冲击 */
+      if (kind==='ult' && FX.starFall) setTimeout(function(){ FX.starFall('bEnemyImg', elem, true); }, 180);
+      if (subjectCrit && FX.pow) setTimeout(function(){ FX.pow('bEnemyImg', '暴击!'); }, 210);
       if (subjectCrit) setTimeout(function(){ FX.flash('rgba(255,211,92,.32)'); FX.shake(8,0.35); }, 210);
     } else {
       FX.slash('bEnemyImg', FX.palette[elem]||FX.palette.hit);
@@ -344,6 +349,8 @@ Battle.win = function(){
   log('🎉 胜利！获得 '+exp+' 经验、'+gold+' 金币'+(dropTxt?'；掉落 '+dropTxt:''));
   /* 胜利特效：礼花 + 掉落光柱 + 升级光柱 */
   if (FX){
+    /* Pixelfx 移植：Boss 胜利追加二次大爆炸 */
+    if (this.isBoss && FX.bigExplosion) setTimeout(function(){ FX.bigExplosion('bEnemyImg', 'fire'); }, 260);
     FX.victory(this.isBoss);
     FX.lootBeam();
     if (ups && ups.length) (function(){ setTimeout(function(){ FX.levelUp('bMyImg'); }, 500); })();

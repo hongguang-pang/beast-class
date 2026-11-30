@@ -249,7 +249,10 @@ var BOSSES = [
   /* v6.6 新增 3 位 Boss；v6.9 换成与名称匹配、且与普通怪不重复的专属形象 */
   { key:'b07', name:'糖浆史莱姆王', file:'e33-pd16.png', elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
   { key:'b08', name:'迷城机械守望者',file:'e39-pd22.png', elem:'dark',  base:{hp:700,atk:64,def:40,spd:24}, exp:780, gold:980, quest:'q_boss8' },
-  { key:'b09', name:'星海雷龙',     file:'e34-pd17.png', elem:'light', base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' }
+  { key:'b09', name:'星海雷龙',     file:'e34-pd17.png', elem:'light', base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' },
+  /* v7.2 新区域守护者 */
+  { key:'b10', name:'幽矿晶石巨兽', file:'e16-crystal-golem.png', elem:'light', base:{hp:900,atk:72,def:46,spd:22}, exp:1100, gold:1400, quest:'q_boss10' },
+  { key:'b11', name:'天域星舰龙',   file:'e34-pd17.png', elem:'light', base:{hp:1000,atk:78,def:50,spd:30}, exp:1300, gold:1600, quest:'q_boss11' }
 ];
 /* 国内节点子资源请求需携带 sharecode：从当前页 URL 提取并追加到图片路径，
  * GitHub Pages 等无 sharecode 的环境 getSharecode 返回空串，行为不变。 */
@@ -336,7 +339,20 @@ var SIDE_QUESTS = [
   { id:'s3', title:'支线·训练师的考验', desc:'让任意宠物达到 15 级', type:'level', need:15, reward:{gold:200, exp:140, mats:{mat_core:2}}, npc:'训练师' },
   { id:'s4', title:'支线·宝箱猎人', desc:'累计开启 5 个宝箱', type:'chest', need:5, reward:{gold:180, exp:110, mats:{mat_light:3}}, npc:'探险家' },
   { id:'s5', title:'支线·蘑菇再临', desc:'再次击败蘑菇王，收集蘑菇王孢子', type:'boss', boss:'b01', need:1, reward:{gold:260, exp:180, mats:{mat_wood:4, mat_core:1}}, npc:'村长' },
-  { id:'s6', title:'支线·百题达人', desc:'累计答对 100 道题，成为知识大陆的答题王者', type:'quiz', need:100, reward:{gold:600, exp:500, mats:{mat_core:5, mat_dark:4}}, npc:'学者' }
+  { id:'s6', title:'支线·百题达人', desc:'累计答对 100 道题，成为知识大陆的答题王者', type:'quiz', need:100, reward:{gold:600, exp:500, mats:{mat_core:5, mat_dark:4}}, npc:'学者' },
+  /* v7.2 新增 12 条支线，覆盖答题/击败/宝箱/等级/Boss/进化/探索，服务长期练级 */
+  { id:'s7',  title:'支线·题海初探',     desc:'累计答对 25 道题，夯实基础知识', type:'quiz',  need:25,  reward:{gold:220, exp:160, mats:{mat_water:2}}, npc:'训练师' },
+  { id:'s8',  title:'支线·两百题王者',   desc:'累计答对 200 道题，称霸知识大陆', type:'quiz',  need:200, reward:{gold:1200, exp:1000, mats:{mat_core:6, mat_light:5}}, npc:'学者' },
+  { id:'s9',  title:'支线·清剿百兽',     desc:'累计击败 20 只野外魔物', type:'kill',  need:20,  reward:{gold:300, exp:200, mats:{mat_fire:3}}, npc:'探险家' },
+  { id:'s10', title:'支线·魔物终结者',   desc:'累计击败 50 只野外魔物', type:'kill',  need:50,  reward:{gold:800, exp:600, mats:{mat_dark:4, mat_core:2}}, npc:'探险家' },
+  { id:'s11', title:'支线·寻宝达人',     desc:'累计开启 10 个宝箱', type:'chest', need:10,  reward:{gold:500, exp:320, mats:{mat_wood:4}}, npc:'村长' },
+  { id:'s12', title:'支线·再战霸王龙',   desc:'再次击败玩具谷的玩具霸王龙', type:'boss', boss:'b02', need:1, reward:{gold:400, exp:300, mats:{mat_fire:4, mat_core:1}}, npc:'探险家' },
+  { id:'s13', title:'支线·幽矿晶石',     desc:'击败新区域「幽矿洞窟」的晶石巨兽', type:'boss', boss:'b10', need:1, reward:{gold:1600, exp:1200, mats:{mat_light:5, mat_core:3}}, npc:'矿工商人' },
+  { id:'s14', title:'支线·天域龙影',     desc:'击败「天空之城」的星舰龙', type:'boss', boss:'b11', need:1, reward:{gold:2000, exp:1500, mats:{mat_light:6, mat_core:4}}, npc:'飞行员' },
+  { id:'s15', title:'支线·成长之路',     desc:'让任意宠物达到 25 级', type:'level', need:25, reward:{gold:500, exp:400, mats:{mat_core:2, mat_water:3}}, npc:'训练师' },
+  { id:'s16', title:'支线·进化初体验',   desc:'完成 1 次宠物进化', type:'evo', need:1, reward:{gold:300, exp:200, mats:{mat_core:2}}, npc:'训练师' },
+  { id:'s17', title:'支线·进化大师',     desc:'累计完成 5 次宠物进化', type:'evo', need:5, reward:{gold:1200, exp:900, mats:{mat_core:6, mat_dark:4}}, npc:'学者' },
+  { id:'s18', title:'支线·踏遍大陆',     desc:'在地图上累计行走 800 步，探索每一寸土地', type:'steps', need:800, reward:{gold:700, exp:500, mats:{mat_wood:5, mat_core:2}}, npc:'沼泽向导' }
 ];
 
 /* ---------- 技能（答题成功释放） ---------- */
@@ -363,13 +379,16 @@ var QUESTS = [
   /* v6.6 追加挑战：击败魔王后开启的隐藏区域守护者 */
   { id:'q_boss7', title:'隐藏关 · 糖浆史莱姆王', desc:'深入糖果沼泽，击败黏住道路的糖浆之王', hint:'地图最下方的「糖果沼泽」（Lv29 左右）藏着一只 💧水属性糖浆史莱姆王。带 🌿木属性宠物（木克水）克制它。沼泽向导可以指路。', type:'boss', boss:'b07', need:1, reward:{gold:1200, exp:900}, npc:'沼泽向导' },
   { id:'q_boss8', title:'隐藏关 · 迷城机械守望者', desc:'进入机械迷城，击败远古机械守望者', hint:'地图最右侧「机械迷城」（Lv33 左右）的守望者是 🌑暗属性，带 ✨光属性宠物（光克暗）更易获胜。', type:'boss', boss:'b08', need:1, reward:{gold:1500, exp:1100}, npc:'探险家' },
-  { id:'q_boss9', title:'真·终章 · 星海雷龙', desc:'登上星海观测台，挑战 ultimate 守护者', hint:'地图左上角「星海观测台」（Lv37 左右）藏着终极守护者 ✨光属性雷龙。带 🌑暗属性宠物（暗克光）、备足至尊药水，点满天赋再来。星象师知晓它的秘密。', type:'boss', boss:'b09', need:1, reward:{gold:2000, exp:1500}, npc:'星象师' }
+  { id:'q_boss9', title:'真·终章 · 星海雷龙', desc:'登上星海观测台，挑战 ultimate 守护者', hint:'地图左上角「星海观测台」（Lv37 左右）藏着终极守护者 ✨光属性雷龙。带 🌑暗属性宠物（暗克光）、备足至尊药水，点满天赋再来。星象师知晓它的秘密。', type:'boss', boss:'b09', need:1, reward:{gold:2000, exp:1500}, npc:'星象师' },
+  /* v7.2 新版图挑战 */
+  { id:'q_boss10', title:'新区域 · 幽矿晶石巨兽', desc:'深入底部「幽矿洞窟」，击败晶石巨兽', hint:'地图最下方「幽矿洞窟」（Lv45 左右）盘踞着 ✨光属性晶石巨兽。带 🌑暗属性宠物（暗克光）克制。矿工商人可以指路。', type:'boss', boss:'b10', need:1, reward:{gold:2400, exp:1800}, npc:'矿工商人' },
+  { id:'q_boss11', title:'新区域 · 天域星舰龙', desc:'登上右侧「天空之城」，挑战星舰龙', hint:'地图最右侧「天空之城」（Lv50 左右）是 ✨光属性星舰龙。带 🌑暗属性宠物、备足至尊药水，点满天赋再来。飞行员知晓它的秘密。', type:'boss', boss:'b11', need:1, reward:{gold:2800, exp:2200}, npc:'飞行员' }
 ];
 
 /* ---------- 地图配置 ---------- */
 /* v6.6：世界扩到 80x56 格；每格 30px。五个 inicial 区域 + 三个新区域，越靠上/右越危险。 */
 var MAP_CFG = {
-  cols:80, rows:56, tile:30,
+  cols:96, rows:72, tile:30,
   zones:[
     { id:0, name:'新手草原', color:'#3c6b3f', y0:30, y1:48, x0:0,  x1:38, monsters:['e01','e02','e11','e17','e18','e19','e20'] },
     { id:1, name:'蘑菇森林', color:'#2f5d3a', y0:20, y1:30, x0:8,  x1:40, monsters:['e03','e04','e12','e13','e21','e22','e23','e24','e25','e26'] },
@@ -379,7 +398,10 @@ var MAP_CFG = {
     /* v6.6 新区域 */
     { id:5, name:'糖果沼泽', color:'#7a4a6b', y0:48, y1:56, x0:20, x1:64, monsters:['e13','e22','e24','e30','e31','e38'] },
     { id:6, name:'机械迷城', color:'#4a5a7a', y0:16, y1:48, x0:64, x1:80, monsters:['e16','e25','e33','e36','e39','e40'] },
-    { id:7, name:'星海观测台', color:'#3a3a6b', y0:0,  y1:10, x0:0,  x1:40, monsters:['e15','e34','e37','e40'] }
+    { id:7, name:'星海观测台', color:'#3a3a6b', y0:0,  y1:10, x0:0,  x1:40, monsters:['e15','e34','e37','e40'] },
+    /* v7.2 新区域：底部幽矿洞窟（高等级）/ 右侧天空之城（最高级），支撑长期练级 */
+    { id:8, name:'幽矿洞窟', color:'#4a3b52', y0:56, y1:72, x0:0,  x1:96, monsters:['e14','e16','e31','e35','e39','e40'] },
+    { id:9, name:'天空之城', color:'#5a4f8a', y0:0,  y1:56, x0:80, x1:96, monsters:['e16','e34','e35','e40','e39','e33'] }
   ],
   /* NPC 位置（格坐标）：村长/探险家/训练师/学者 + 商店 + 新增 2 位 */
   npcs:[
@@ -389,20 +411,25 @@ var MAP_CFG = {
     { name:'学者',   x:34, y:38, color:'#d7b3ff', icon:'📖', img:'npc-scholar.png',    role:'quest' },
     { name:'药剂师', x:24, y:42, color:'#ff9db1', icon:'🧑‍⚕️', img:'npc-pharmacist.png', role:'shop' },
     { name:'沼泽向导', x:44, y:51, color:'#ff9ed8', icon:'🧙', img:'npc-scholar.png',   role:'quest' },
-    { name:'星象师', x:18, y:5,  color:'#b0a4ff', icon:'🔭', img:'npc-trainer.png',    role:'quest' }
+    { name:'星象师', x:18, y:5,  color:'#b0a4ff', icon:'🔭', img:'npc-trainer.png',    role:'quest' },
+    /* v7.2 新区域 NPC */
+    { name:'矿工商人', x:28, y:65, color:'#c9a0ff', icon:'⛏️', img:'npc-explorer.png',  role:'quest' },
+    { name:'飞行员',   x:88, y:44, color:'#b0d4ff', icon:'🛩️', img:'npc-trainer.png',   role:'quest' }
   ],
   /* Boss 站位 */
   bosses:[
     { key:'b01', x:22, y:24 }, { key:'b02', x:50, y:22 },
     { key:'b03', x:36, y:12 }, { key:'b04', x:54, y:24 },
     { key:'b05', x:46, y:6  }, { key:'b06', x:56, y:4  },
-    { key:'b07', x:34, y:52 }, { key:'b08', x:72, y:32 }, { key:'b09', x:20, y:4 }
+    { key:'b07', x:34, y:52 }, { key:'b08', x:72, y:32 }, { key:'b09', x:20, y:4 },
+    { key:'b10', x:48, y:66 }, { key:'b11', x:88, y:20 }
   ],
   /* 宝箱位置 */
   chests:[
     { x:16,y:44 },{ x:28,y:34 },{ x:44,y:26 },{ x:50,y:14 },
     { x:30,y:22 },{ x:58,y:20 },{ x:40,y:8 },{ x:12,y:26 },
-    { x:52,y:52 },{ x:70,y:44 },{ x:74,y:20 },{ x:10,y:6 }
+    { x:52,y:52 },{ x:70,y:44 },{ x:74,y:20 },{ x:10,y:6 },
+    { x:20,y:62 },{ x:60,y:68 },{ x:86,y:32 },{ x:86,y:10 }
   ],
   spawn:{ x:20, y:43 }
 };

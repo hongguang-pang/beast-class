@@ -144,25 +144,60 @@ World.buildObstacles = function(){
   this.obstacles = {};
   /* 确定性伪随机障碍：树/石头/水，靠 hash 保证每次一致 */
   function hash(x,y){ var n=x*374761393+y*668265263; n=(n^(n>>13))*1274126177; return ((n^(n>>16))>>>0)/4294967296; }
+  var self=this;
+  function zoneId(x,y){
+    for(var zi=0;zi<MAP.zones.length;zi++){ var zz=MAP.zones[zi];
+      if(y>=zz.y0&&y<zz.y1&&x>=zz.x0&&x<zz.x1) return zz.id; }
+    return 0;
+  }
+  function obType(x,y){
+    var zid=zoneId(x,y), tc=(zid===0||zid===1)?0.78:(zid===4?0.5:0.28);
+    return hash(x+99,y)<tc?'🌳':'🪨';
+  }
+  function walkable(x,y){ return x>=0&&y>=0&&x<MAP.cols&&y<MAP.rows&&!self.obstacles[key(x,y)]; }
+  /* 1) 生成基础障碍（村庄安全区清空） */
   for (var y=0;y<MAP.rows;y++) for (var x=0;x<MAP.cols;x++){
-    /* 村庄周围(安全区)清空障碍 */
-    var inVillage = Math.abs(x-20)<=8 && y>=36;
-    if (inVillage) continue;
-    var r = hash(x,y);
-    if (r < 0.062){
-      /* 按区域决定树石比例：草原/森林多树，沙漠/高地多石 */
-      var z=MAP.zones[0];
-      for(var zi=0;zi<MAP.zones.length;zi++){ var zz=MAP.zones[zi];
-        if(y>=zz.y0&&y<zz.y1&&x>=zz.x0&&x<zz.x1){ z=zz; break; } }
-      var treeChance = (z.id===0||z.id===1) ? 0.78 : (z.id===4 ? 0.5 : 0.28);
-      this.obstacles[key(x,y)] = (hash(x+99,y)<treeChance?'🌳':'🪨');
+    if (Math.abs(x-20)<=8 && y>=36) continue;
+    if (hash(x,y) < 0.062) this.obstacles[key(x,y)] = obType(x,y);
+  }
+  /* 2) 清出任务目标周围的空地：宝箱要能踩到、NPC/Boss 要能走进 2 格交互半径。
+   * v7.2：原来只清目标所在格，周围树石会把目标围死 —— 这是「树卡住任务」的根因。 */
+  function clearAround(cx,cy,r){
+    for(var dx=-r;dx<=r;dx++) for(var dy=-r;dy<=r;dy++)
+      if(Math.abs(dx)+Math.abs(dy)<=r+1) delete self.obstacles[key(cx+dx,cy+dy)];
+  }
+  MAP.npcs.forEach(function(n){ clearAround(n.x,n.y,2); });
+  MAP.bosses.forEach(function(b){ clearAround(b.x,b.y,2); });
+  MAP.chests.forEach(function(c){ clearAround(c.x,c.y,2); });
+  clearAround(MAP.spawn.x, MAP.spawn.y, 2);
+
+  /* 3) BFS from spawn；若目标仍不可达，挖一条到 spawn 的 L 形通道 */
+  function flood(){
+    var seen={}, q=[[MAP.spawn.x,MAP.spawn.y]]; seen[key(MAP.spawn.x,MAP.spawn.y)]=1;
+    while(q.length){ var cur=q.shift(), x=cur[0], y=cur[1];
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){ var nx=x+d[0],ny=y+d[1],k=key(nx,ny);
+        if(walkable(nx,ny)&&!seen[k]){ seen[k]=1; q.push([nx,ny]); } }); }
+    return seen;
+  }
+  function carveTo(x,y){
+    var cx=x,cy=y,guard=0;
+    while((cx!==MAP.spawn.x||cy!==MAP.spawn.y)&&guard++<600){
+      if(cx!==MAP.spawn.x) cx+=cx<MAP.spawn.x?1:-1;
+      else if(cy!==MAP.spawn.y) cy+=cy<MAP.spawn.y?1:-1;
+      delete self.obstacles[key(cx,cy)];
     }
   }
-  /* NPC/Boss/宝箱/出生点强制可走 */
-  MAP.npcs.forEach(n=>delete this.obstacles[key(n.x,n.y)]);
-  MAP.bosses.forEach(b=>delete this.obstacles[key(b.x,b.y)]);
-  MAP.chests.forEach(c=>delete this.obstacles[key(c.x,c.y)]);
-  delete this.obstacles[key(MAP.spawn.x,MAP.spawn.y)];
+  var seen=flood();
+  MAP.chests.forEach(function(c){ if(!seen[key(c.x,c.y)]) carveTo(c.x,c.y); });
+  MAP.npcs.forEach(function(n){ if(!seen[key(n.x,n.y)]) carveTo(n.x,n.y); });
+  MAP.bosses.forEach(function(b){ if(!seen[key(b.x,b.y)]) carveTo(b.x,b.y); });
+
+  /* 4) 填平孤立空地：从 spawn 不可达且非障碍的格子变成障碍，
+   *    消除「看得见走不到」的死区，避免宠物流落孤岛或玩家被困。 */
+  seen=flood();
+  for (var yy=0;yy<MAP.rows;yy++) for (var xx=0;xx<MAP.cols;xx++){
+    if(!seen[key(xx,yy)] && !self.obstacles[key(xx,yy)]) self.obstacles[key(xx,yy)]=obType(xx,yy);
+  }
 };
 World.resetToSave = function(){
   var S=E.S||E.load();

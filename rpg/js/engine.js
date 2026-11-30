@@ -31,7 +31,7 @@ function newSave(teamIds, grade){
     player:{ x:D.MAP_CFG.spawn.x, y:D.MAP_CFG.spawn.y },
     quests:{ active:'q1', done:{}, prog:{} },
     side:{ accepted:{}, done:{}, prog:{} },
-    stats:{ kills:0, quizzes:0, quizOk:0, bosses:0, chests:0, steps:0 },
+    stats:{ kills:0, quizzes:0, quizOk:0, bosses:0, chests:0, steps:0, evolutions:0 },
     chestsOpened:{},
     bossDefeated:{},
     explored:{ 0:1 },   /* 探索地图：已发现区域 id -> 1（起点草原默认已探索） */
@@ -94,10 +94,14 @@ function migrate(s){
   if (!s.side.prog) s.side.prog = {};
   /* v6.6：老档补齐支线统计基线。已接支线用「当前累计-现有进度」反推，保留原有进度。 */
   if (!s.side.base) s.side.base = {};
-  var _st = s.stats || {};
+  if (!s.stats) s.stats = {};
+  var _st = s.stats;
+  /* v7.2：老档补齐 evolutions 统计字段 */
+  if (typeof _st.evolutions!=='number') _st.evolutions = 0;
   (D.SIDE_QUESTS||[]).forEach(function(q){
     if (s.side.base[q.id] || !s.side.accepted[q.id]) return;
-    var cur = q.type==='kill'?(_st.kills||0):q.type==='chest'?(_st.chests||0):q.type==='quiz'?(_st.quizOk||0):0;
+    var cur = q.type==='kill'?(_st.kills||0):q.type==='chest'?(_st.chests||0):q.type==='quiz'?(_st.quizOk||0)
+            :q.type==='steps'?(_st.steps||0):q.type==='evo'?(_st.evolutions||0):0;
     var kept = s.side.prog[q.id]||0;
     s.side.base[q.id] = Math.max(0, cur-kept);
   });
@@ -519,6 +523,8 @@ function sideStatBase(q){
   if (q.type==='kill')  return st.kills||0;
   if (q.type==='chest') return st.chests||0;
   if (q.type==='quiz')  return st.quizOk||0;
+  if (q.type==='steps') return st.steps||0;
+  if (q.type==='evo')   return st.evolutions||0;
   if (q.type==='level') return 0;
   return 0;
 }
@@ -702,6 +708,10 @@ function evolvePet(teamIndex){
   S.evoMats[info.matKey]-=cfg.mat;
   S.evoMats.mat_core-=cfg.core;
   pet.evo=(pet.evo||0)+1;
+  /* v7.2：累计进化次数 + 推进进化类支线 */
+  if (!S.stats) S.stats={};
+  S.stats.evolutions=(S.stats.evolutions||0)+1;
+  bumpSide('evo');
   /* 同步到仓库 */
   S.roster[pet.id]=pet;
   pet.hp=curMaxHp(pet); pet.mp=curMaxMp(pet);

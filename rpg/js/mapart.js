@@ -41,7 +41,10 @@ var PAL={
   /* v6.6 新区域 */
   5:{g:'#8a5a7d',g2:'#7a4a6e',grass:'#c98fb5',flower:['#ffd1e8','#ffb3d9','#ffe8a3'],tree:['#6d4a7a','#8a5f9c']},
   6:{g:'#4a5a7a',g2:'#3f4d6b',grass:'#7a94b8',flower:['#a9e5ff','#ffd166','#ffffff'],tree:['#3f6a8a','#527da0']},
-  7:{g:'#3a3a6b',g2:'#2f2f5a',grass:'#5a5a9c',flower:['#ffe9a0','#d0c8ff','#ffffff'],tree:['#4a4a8c','#5f5fae']}
+  7:{g:'#3a3a6b',g2:'#2f2f5a',grass:'#5a5a9c',flower:['#ffe9a0','#d0c8ff','#ffffff'],tree:['#4a4a8c','#5f5fae']},
+  /* v7.2 新区域 */
+  8:{g:'#4a3b52',g2:'#3d3045',grass:'#7a6a88',flower:['#c9a0ff','#8fe3ff','#ffd1e8'],tree:['#6a4d7a','#8a5f9c']},
+  9:{g:'#5a4f8a',g2:'#4d4278',grass:'#9a8fd0',flower:['#ffe9a0','#ffffff','#b0d4ff'],tree:['#7a6ac0','#9a8ad8']}
 };
 
 /* ---------- 装饰元素 ---------- */
@@ -156,7 +159,11 @@ function drawRoads(c,T){
     // v6.6 新区域道路：村庄→糖果沼泽、沙漠→机械迷城、圣殿→星海观测台
     [[28,41],[34,45],[40,49],[44,51]],
     [[50,22],[60,24],[70,28],[72,32]],
-    [[46,6],[40,5],[30,5],[20,4],[18,5]]
+    [[46,6],[40,5],[30,5],[20,4],[18,5]],
+    // v7.2 新区域道路：村庄→幽矿洞窟、沙漠→天空之城、矿洞→晶石巨兽
+    [[20,44],[20,52],[22,60],[28,65],[48,66]],
+    [[72,32],[80,30],[88,26],[88,20],[88,44]],
+    [[60,24],[75,18],[84,12]]
   ];
   function path(pts){ c.beginPath(); c.moveTo(pts[0][0]*T+T/2,pts[0][1]*T+T/2);
     for(var i=1;i<pts.length;i++) c.lineTo(pts[i][0]*T+T/2,pts[i][1]*T+T/2); }
@@ -388,6 +395,21 @@ function drawLandmarks(c,T){
   c.strokeStyle='#d0c8ff55'; c.lineWidth=1.5;
   c.beginPath(); c.arc(33*T+T/2,5*T+T/2,T*1.8,0,6.2832); c.stroke();
   glowDot(c,33*T+T/2,5*T+T/2,'#ffe9a0');
+  // 8 幽矿洞窟：巨型晶簇 + 矿洞拱门
+  var mx=10*T+T/2,my=65*T+T/2;
+  for(var k=0;k<5;k++){
+    var ox=(k-2)*T*1.1, oh=T*(1.6+((k%3)*0.5));
+    c.fillStyle=k%2?'#a06fd8':'#c79bff'; c.globalAlpha=0.85;
+    c.beginPath(); c.moveTo(mx+ox-T*0.5,my+T); c.lineTo(mx+ox,my-oh); c.lineTo(mx+ox+T*0.5,my+T); c.closePath(); c.fill();
+  }
+  c.globalAlpha=1;
+  // 9 天空之城：悬浮云岛 + 光环塔
+  var sx=88*T+T/2,sy=8*T+T/2;
+  ellipse(c,sx,sy+T*1.2,T*3,T*0.9,'#ffffff2e');
+  ellipse(c,sx,sy+T*0.9,T*2.2,T*0.65,'#d9c8ff55');
+  c.strokeStyle='#ffe9a099'; c.lineWidth=3;
+  c.beginPath(); c.arc(sx,sy,T*1.6,0,6.2832); c.stroke();
+  glowDot(c,sx,sy,'#ffe9a0');
 }
 /* 区域名大字（半透明，铺在地形上做地标） */
 function drawZoneTitles(c,T){
@@ -399,7 +421,9 @@ function drawZoneTitles(c,T){
     {t:'知 识 圣 殿',x:43,y:2,z:4},
     {t:'糖 果 沼 泽',x:34,y:53,z:5},
     {t:'机 械 迷 城',x:69,y:38,z:6},
-    {t:'星 海 观 测 台',x:26,y:7,z:7}
+    {t:'星 海 观 测 台',x:26,y:7,z:7},
+    {t:'幽 矿 洞 窟',x:40,y:63,z:8},
+    {t:'天 空 之 城',x:88,y:26,z:9}
   ];
   titles.forEach(function(o){
     c.save();
@@ -476,6 +500,17 @@ A.build = function(obstacles){
       if(h3>0.6) glowDot(c,x+T*0.4,y+T*0.45,'#ffe9a0');
       if(h3>0.88){ c.strokeStyle='#c8c0ff33'; c.lineWidth=0.8; c.beginPath(); c.moveTo(x+3,y+4); c.lineTo(x+T*0.5,y+T*0.4); c.lineTo(x+T-3,y+6); c.stroke(); }
       if(h3<0.1) crystal(c,x+T*0.5,y+T*0.7,'#d0c8ff');
+    } else if(z.id===8){
+      /* 幽矿洞窟：矿脉裂纹 + 发光晶簇 + 碎石 */
+      if(h3>0.5){ c.strokeStyle='#c9a0ff33'; c.lineWidth=1.2; c.beginPath(); c.moveTo(x+2,y+T*0.7); c.lineTo(x+T*0.4,y+T*0.3); c.lineTo(x+T-2,y+T*0.6); c.stroke(); }
+      if(h3>0.82) crystal(c,x+T*0.5,y+T*0.68,'#c79bff');
+      if(h3>0.66) glowDot(c,x+T*0.32,y+T*0.5,'#a9e5ff');
+      if(h3<0.1) pebbles(c,x+T*0.3,y+T*0.7,'#00000022');
+    } else if(z.id===9){
+      /* 天空之城：云纹 + 星光 + 浮岛阴影 */
+      if(h3>0.55) ellipse(c,x+T*0.5,y+T*0.42,T*0.34,T*0.14,'#ffffff12');
+      if(h3>0.8) glowDot(c,x+T*0.3,y+T*0.4,'#ffe9a0');
+      if(h3<0.14) ellipse(c,x+T*0.6,y+T*0.7,T*0.22,T*0.12,'#2f2f5a33');
     }
   }
 

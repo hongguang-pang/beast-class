@@ -44,10 +44,10 @@ UI.show = function(view){
     /* v6.2.1：移动端布局就绪时机不定，多重触发 resize 确保画布尺寸正确 */
     W.resize(); W.start();
     requestAnimationFrame(function(){ W.resize(); });
-    setTimeout(function(){W.resize(); W.start();},30);
+    setTimeout(function(){ if(RPG_UI.view==='worldStage'){W.resize(); W.start();} },30);
     /* 回到地图播放地图音乐（战斗音乐由遇敌回调单独切换） */
     if (window.RPG_AUDIO && !window.RPG_AUDIO.isMuted()) window.RPG_AUDIO.playBGM('world');
-  } else { W.enabled=false; }
+  } else { if (W.pause) W.pause(); else W.enabled=false; }
   if (view==='titleView'){ if(window.RPG_AUDIO) window.RPG_AUDIO.playBGM('none'); }
   if (view==='partyView'){
     if(E.syncAllProgress) E.syncAllProgress();

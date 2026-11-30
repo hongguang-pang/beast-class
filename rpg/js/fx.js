@@ -277,10 +277,14 @@
   };
 
   /* ---------- 渲染循环 ---------- */
+  var _wasEmpty=false;   /* v7.1：画布已空且无内容时跳过全屏 clearRect，省掉非战斗页的空转开销 */
   function tick(now){
     if(!running) return;
     var dt=Math.min(0.04,(now-lastT)/1000)||0.016; lastT=now;
-    ctx.clearRect(0,0,W,H);
+    var empty=(particles.length===0 && rings.length===0 && texts.length===0 && (!sceneEl||!sceneEl.style.transform));
+    if(!empty || !_wasEmpty){ ctx.clearRect(0,0,W,H); }
+    _wasEmpty=empty;
+    if(empty) { requestAnimationFrame(tick); return; }   /* 空闲帧直接返回，不做任何绘制 */
 
     /* 粒子 */
     for(var i=particles.length-1;i>=0;i--){

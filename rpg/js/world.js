@@ -757,9 +757,18 @@ World.start = function(){
   if (this.running) return;              // 幂等：已在运行不重复起循环
   this.running=true; this.last=performance.now();
   var self=this;
-  function loop(now){ if(!self.running)return; var dt=Math.min(0.05,(now-self.last)/1000); self.last=now; self.step(dt); self.draw(); requestAnimationFrame(loop);}
+  function loop(now){
+    if(!self.running) return;            // 真正停止：不再排下一帧
+    var dt=Math.min(0.05,(now-self.last)/1000); self.last=now;
+    self.step(dt); self.draw();
+    requestAnimationFrame(loop);
+  }
   requestAnimationFrame(loop);
 };
+/* v7.1 性能修复：离开地图页时真正停掉 rAF 循环（原来只置 enabled=false，
+ * draw 仍每帧全速重绘整张地图+26个阴影粒子，队伍页/图鉴页背后白白跑满帧）。
+ * 不调用 savePos 以免覆盖存档位置；回到地图由 UI.show('worldStage') → start() 幂等重启。 */
+World.pause = function(){ this.enabled=false; this.running=false; };
 World.stop = function(){ this.enabled=false; this.running=false; this.savePos(); };
 
 window.RPG_WORLD = World;

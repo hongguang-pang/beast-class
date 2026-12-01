@@ -247,12 +247,12 @@ var BOSSES = [
   { key:'b05', name:'冰霜女王', file:'b05-frost-queen.png',   elem:'water', base:{hp:420,atk:46,def:28,spd:20}, exp:320, gold:400, quest:'q_boss5' },
   { key:'b06', name:'知识魔王', file:'b06-knowledge-lord.png',elem:'dark',  base:{hp:520,atk:52,def:32,spd:22}, exp:500, gold:666, quest:'q_boss6' },
   /* v6.6 新增 3 位 Boss；v6.9 换成与名称匹配、且与普通怪不重复的专属形象 */
-  { key:'b07', name:'糖浆史莱姆王', file:'e33-pd16.png', elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
+  { key:'b07', name:'糖浆史莱姆王', file:'b07-syrup-king.png', elem:'water', base:{hp:600,atk:58,def:36,spd:18}, exp:620, gold:820, quest:'q_boss7' },
   { key:'b08', name:'迷城机械守望者',file:'e39-pd22.png', elem:'dark',  base:{hp:700,atk:64,def:40,spd:24}, exp:780, gold:980, quest:'q_boss8' },
   { key:'b09', name:'星海雷龙',     file:'e34-pd17.png', elem:'light', base:{hp:820,atk:70,def:44,spd:28}, exp:960, gold:1200, quest:'q_boss9' },
   /* v7.2 新区域守护者 */
   { key:'b10', name:'幽矿晶石巨兽', file:'e16-crystal-golem.png', elem:'light', base:{hp:900,atk:72,def:46,spd:22}, exp:1100, gold:1400, quest:'q_boss10' },
-  { key:'b11', name:'天域星舰龙',   file:'e34-pd17.png', elem:'light', base:{hp:1000,atk:78,def:50,spd:30}, exp:1300, gold:1600, quest:'q_boss11' }
+  { key:'b11', name:'天域星舰龙',   file:'b11-star-dragon.png', elem:'light', base:{hp:1000,atk:78,def:50,spd:30}, exp:1300, gold:1600, quest:'q_boss11' }
 ];
 /* 国内节点子资源请求需携带 sharecode：从当前页 URL 提取并追加到图片路径，
  * GitHub Pages 等无 sharecode 的环境 getSharecode 返回空串，行为不变。 */
